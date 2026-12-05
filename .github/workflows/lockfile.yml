@@ -1,0 +1,43 @@
+name: lockfile
+
+# Generates package-lock.json and an SBOM where the package registry is reachable.
+# The build environment used to develop this repository has no registry access, so the
+# lockfile's integrity hashes are produced here, by npm, from the registry itself.
+# The job only prints and uploads; it does not commit anything.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["package.json", ".github/workflows/lockfile.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Resolve the lockfile (no install scripts)
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Print the lockfile (base64, one line)
+        run: |
+          echo "LOCKFILE-BEGIN"
+          base64 -w0 package-lock.json; echo
+          echo "LOCKFILE-END"
+      - name: SBOM (CycloneDX)
+        run: npm sbom --sbom-format cyclonedx --package-lock-only > sbom.cdx.json && wc -c sbom.cdx.json
+      - name: Known-vulnerability check
+        run: npm audit --package-lock-only --audit-level=high
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lockfile-and-sbom
+          path: |
+            package-lock.json
+            sbom.cdx.json
