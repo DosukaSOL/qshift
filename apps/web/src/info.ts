@@ -88,20 +88,38 @@ export function learnView(ctx: Ctx): HTMLElement {
 }
 
 export function advancedView(ctx: Ctx): HTMLElement {
-  const tools: [string, string, string][] = [
-    ["/verify", "Verify a report", "Re-run the public rules against a downloaded report, in your browser, and compare it with live state."],
-    ["/migrate", "Migration plan", "A read-only checklist for an address: what to prepare now and what waits for Solana’s upgrade."],
-    ["/launch", "Launch check", "Check a token’s settings before you create it. A dry run; nothing is created."],
-    ["/wallet", "Watch-only wallet view", "See what an address holds, with no keys and no signing."],
-    ["/pulse", "Timeline and sources", "Protocol milestones and capability state, each with its source."],
-    ["/data-source", "Data source", "Choose which Solana endpoint your browser reads from."],
-    ["/developers", "Developers", "Command line, HTTP API, the rule set and the open-source engine."],
+  type Tool = [href: string | null, name: string, text: string, status?: string];
+  const families: [string, string, Tool[]][] = [
+    ["Intelligence", "Understand who controls a token or program.", [
+      ["/compare", "Compare tokens", "Two to five tokens side by side: who can mint, freeze or move holders’ tokens."],
+      ["/blast", "Blast radius", "Every power one key holds across the reports you have made: alone, or only with other signers."],
+      ["/lab", "Lab", "What-if scenarios: a stolen key, a changed multisig, or broken signatures. Simulated, never sent."],
+      ["/verify", "Verify a report", "Re-run the public rules against a downloaded report, in your browser, and compare it with live state."],
+      ["/pulse", "Timeline and sources", "Protocol milestones and capability state, each with its source."],
+    ]],
+    ["Protection", "Keep an eye on what you hold.", [
+      ["/wallet", "Portfolio (watch-only)", "See what an address holds and check each token, with no keys and no signing."],
+      [null, "Watch", "Alerts when a token’s controls change.", "Not built yet: needs a hosted service"],
+      [null, "Guard", "Read a transaction before you sign it.", "Not built yet"],
+    ]],
+    ["Transition", "Prepare for Solana’s quantum-proof upgrade.", [
+      ["/migrate", "Migration plan", "A read-only checklist for an address: what to prepare now and what waits for Solana’s upgrade."],
+      ["/launch", "Launch check", "Check a token’s settings before you create it. A dry run; nothing is created."],
+    ]],
+    ["Settings and developers", "", [
+      ["/data-source", "Data source", "Choose which Solana endpoint your browser reads from."],
+      ["/developers", "Developers", "Command line, HTTP API, the rule set and the open-source engine."],
+    ]],
   ];
+  const card = ([href, name, text, status]: Tool) =>
+    href
+      ? h("a", { class: "panel", href, "data-link": true, style: "text-decoration:none;color:inherit" }, h("h3", {}, name), h("p", { class: "muted small", style: "margin:6px 0 0" }, text))
+      : h("div", { class: "panel flat", "aria-disabled": "true" }, h("h3", { class: "muted" }, name), h("p", { class: "muted small", style: "margin:6px 0 0" }, text), h("p", { class: "small", style: "margin:8px 0 0" }, h("span", { class: "pill" }, status ?? "Not built yet")));
   return h("div", { class: "page" },
-    h("h1", { style: "font-size:30px" }, "Advanced tools"),
-    h("p", { class: "lede muted", style: "margin:10px 0 18px" }, "For developers, auditors and project teams. Everything here is read-only. If you just want to know whether your wallet is fine, use Check."),
-    h("div", { class: "cols" }, tools.map(([href, name, text]) => h("a", { class: "panel", href, "data-link": true, style: "text-decoration:none;color:inherit" }, h("h3", {}, name), h("p", { class: "muted small", style: "margin:6px 0 0" }, text)))),
-    h("p", { class: "small muted", style: "margin-top:16px" }, `Engine ${ctx.caps.engine.version}, ruleset ${ctx.caps.engine.ruleset}.`),
+    h("h1", { style: "font-size:30px" }, "Tools"),
+    h("p", { class: "lede muted", style: "margin:10px 0 8px" }, "For traders, developers, auditors and project teams. Everything here is read-only and runs in your browser. If you just want to know whether your wallet is fine, use Check."),
+    families.map(([name, lede, tools]) => h("section", { class: "block" }, h("h2", {}, name, lede ? h("span", { class: "small muted", style: "font-weight:500" }, lede) : null), h("div", { class: "cols" }, tools.map(card)))),
+    h("p", { class: "small muted", style: "margin-top:20px" }, `Engine ${ctx.caps.engine.version}, ruleset ${ctx.caps.engine.ruleset}.`),
   );
 }
 

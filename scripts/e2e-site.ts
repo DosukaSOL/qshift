@@ -51,6 +51,8 @@ if (!live) {
 
 // --- targets --------------------------------------------------------------------
 let mint: string, wallet: string, mintText: RegExp, adminText: RegExp;
+// Second token, a multisig-held token and one of its signers: live = public mainnet mints, mock = fixtures.
+let mint2 = "So11111111111111111111111111111111111111112", mintMs = "", signer = "", multisigAuthority = "";
 let mock: ((body: { method: string; params: unknown[] }) => Promise<unknown>) | null = null;
 if (live) {
   mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"; // USDC
@@ -63,6 +65,10 @@ if (live) {
   const world = await fx.demoWorld();
   const adapter = new fx.FixtureRpcAdapter(world.accounts);
   mint = world.a.mintT22!;
+  mint2 = world.a.mintRevoked!;
+  mintMs = world.a.mintMultisig!;
+  signer = world.a.signer1!;
+  multisigAuthority = world.a.multisig!;
   wallet = world.a.alice!;
   mintText = /Token-2022 mint/;
   adminText = /move or burn holders’ tokens/i;
@@ -225,8 +231,47 @@ try {
   await d.page.waitForFunction(() => location.hash === "" || location.hash === "#/");
   check(/Is your Solana wallet ready/.test(await text(d.page)), "the back button returns to the previous page");
 
+  // Tools: Compare, Blast Radius, Lab.
+  await d.page.goto(`${base}#/compare/mainnet-beta/${mint},${mint2}`, { waitUntil: "domcontentloaded" });
+  await d.page.waitForSelector("table.compare", { timeout: 90_000 }).catch(() => {});
+  const cmp = await text(d.page);
+  check(/Can more be created\?/.test(cmp) && /Who can create more/.test(cmp) && /not a ranking/i.test(cmp), "compare shows the same questions for each token and says it is not a ranking");
+  check((await d.page.locator("table.compare thead th a").count()) === 2 && (await d.page.locator("table.compare .status-icon").count()) >= 6, "compare has one column per token and a symbol in every answer");
+  await d.page.screenshot({ path: join(shots, "compare.png") });
+  await d.page.goto(`${base}#/compare`, { waitUntil: "domcontentloaded" });
+  await d.page.fill("#compare-in", "BONK");
+  await d.page.click('button:has-text("Compare")');
+  check(/at least two token addresses|Not a Solana address/.test(await text(d.page)), "compare refuses names and tickers");
+  if (mintMs) {
+    // The multisig-held mint was not scanned yet: the lookup must say what it searched and find nothing…
+    await d.page.goto(`${base}#/blast/mainnet-beta/${signer}`, { waitUntil: "domcontentloaded" });
+    await d.page.waitForFunction(() => /What was searched/.test(document.body.innerText), undefined, { timeout: 10_000 }).catch(() => {});
+    check(/Nothing found/.test(await text(d.page)) && /not a search of all of Solana/.test(await text(d.page)), "blast radius states its search scope and does not overclaim");
+    // …and after adding that token, show the signer as one member of 2-of-3, not as sole controller.
+    await d.page.fill("#blast-more", mintMs);
+    await d.page.click('button:has-text("Look up")');
+    await d.page.waitForFunction(() => /Only with others \(2 of 3\)/.test(document.body.innerText), undefined, { timeout: 60_000 }).catch(() => {});
+    const blast = await text(d.page);
+    check(/Only with others \(2 of 3\)/.test(blast) && !/\bAlone\b/.test(blast.split("What was searched")[0]!.split("Look up").pop()!), "a 2-of-3 member is shown as needing others, never as acting alone");
+    await d.page.goto(`${base}#/lab/mainnet-beta/${mintMs}`, { waitUntil: "domcontentloaded" });
+    await d.page.waitForSelector("#lab-kind", { timeout: 60_000 });
+    await d.page.click('button:has-text("Run what-if")');
+    await d.page.waitForFunction(() => /Simulated\./.test(document.body.innerText));
+    check(/Simulated\./.test(await text(d.page)) && /3 of 3 signers are assumed compromised and 2 are required/.test(await text(d.page)), "lab marks results as simulated; a multisig of ordinary keys falls in the quantum what-if");
+    await d.page.selectOption("#lab-kind", "signers-compromised");
+    await d.page.locator('label.check input').first().check();
+    await d.page.click('button:has-text("Run what-if")');
+    await d.page.waitForFunction(() => /1 of 3 signers are assumed compromised; 2 are required/.test(document.body.innerText), undefined, { timeout: 5000 }).catch(() => {});
+    check(/1 of 3 signers are assumed compromised; 2 are required/.test(await text(d.page)), "lab: one stolen key of a 2-of-3 does not give control");
+    await d.page.screenshot({ path: join(shots, "lab.png"), fullPage: true });
+    await d.page.goto(`${base}#/advanced`, { waitUntil: "domcontentloaded" });
+    await d.page.waitForSelector("section.block");
+    await d.page.screenshot({ path: join(shots, "tools.png"), fullPage: true });
+    void multisigAuthority;
+  }
+
   // Informational pages
-  for (const [route, expect] of [["learn", /in plain words/], ["pulse", /Milestones/], ["advanced", /Advanced tools/], ["developers", /engine runs in your browser/], ["wallet", /Signing is off/], ["data-source", /has no server/]] as const) {
+  for (const [route, expect] of [["learn", /in plain words/], ["pulse", /Milestones/], ["advanced", /Compare tokens/], ["developers", /engine runs in your browser/], ["wallet", /Signing is off/], ["data-source", /has no server/]] as const) {
     await d.page.goto(`${base}#/${route}`, { waitUntil: "networkidle" });
     check(expect.test(await text(d.page)), `${route} page renders`);
     if (route === "learn" || route === "pulse") await d.page.screenshot({ path: join(shots, `${route}.png`), fullPage: true });

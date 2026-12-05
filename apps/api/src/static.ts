@@ -44,7 +44,7 @@ const BROWSER_PACKAGES: Record<string, string> = {
 };
 
 /** Client-side routes that all serve the app shell. */
-const APP_ROUTES = /^\/(scan|migrate|verify|pulse|developers|launch|wallet|learn|data-source|advanced)(\/[A-Za-z0-9._~-]{1,64}){0,3}\/?$/;
+const APP_ROUTES = /^\/(scan|migrate|verify|pulse|developers|launch|wallet|learn|data-source|advanced|compare|blast|lab)(\/[A-Za-z0-9._~,-]{1,240}){0,3}\/?$/;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

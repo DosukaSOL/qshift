@@ -17,6 +17,7 @@ import type {
 import { STATUS_WORD, addr, api, clear, copyButton, downloadJson, errorBox, h, labelChip, looksLikeAddress, severity, shareUrl, short, site, statusIcon, table, units } from "./dom.ts";
 import { REPO_URL, exampleLinks, faq } from "./info.ts";
 import { plainSummary } from "./plain.ts";
+import { noteReport } from "./tools.ts";
 
 export interface Source { id: string; title: string; publisher: string; url: string; published: string | null; verification: string }
 export interface Milestone { date: string; kind: "done" | "target"; title: string; who: string | null; sourceIds: string[]; note: string | null }
@@ -184,6 +185,7 @@ export function reportView(ctx: Ctx, cluster: ClusterId, address: string, mode: 
       const res = await api<ScanResponse>("/v1/scans", { cluster, address, ...(refresh ? { refresh: true } : {}) });
       if (!root.isConnected && root.parentNode === null && refresh) return;
       clear(root);
+      noteReport(res.manifest);
       root.append(...renderReport(ctx, res, mode, () => void load(true)));
     } catch (e) {
       clear(root);
@@ -353,6 +355,7 @@ function renderReport(ctx: Ctx, res: ScanResponse, mode: "scan" | "wallet", refr
       h("a", { class: "btn primary", href: "/scan", "data-link": true }, "Check another address"),
       h("button", { type: "button", onclick: () => downloadJson(`qshift-${short(r.target).replace("…", "-")}-${m.digest.value.slice(0, 8)}.json`, m) }, "Download this report"),
       copyButton(shareUrl(`/scan/${cluster}/${r.target}`), "Copy link"),
+      h("a", { class: "btn", href: `/lab/${cluster}/${r.target}`, "data-link": true, title: "Simulate a stolen key or broken signatures. Nothing is sent." }, "What if a key is stolen?"),
       h("a", { class: "btn", href: "/learn", "data-link": true }, "What do these words mean?")),
     h("p", { class: "small muted readline" }, `Read from ${cluster}${res.freshness.sources?.length ? ` via ${res.freshness.sources.join(" and ")}` : ""} on ${new Date(m.createdAt).toLocaleString()}. A snapshot of public data, not a guarantee or advice. `, h("button", { type: "button", class: "quiet", onclick: refresh }, "Read again")),
     tech,

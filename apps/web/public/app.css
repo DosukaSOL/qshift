@@ -256,3 +256,13 @@ button, .btn, select, input[type="text"] { min-height: 40px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 label.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; font-size: 13px; color: var(--muted); margin-top: 8px; }
 label.check input { margin-top: 2px; }
+
+/* tools */
+.cellstat { display: inline-flex; align-items: center; gap: 8px; }
+.cellstat .status-icon { width: 20px; height: 20px; }
+table.compare th[scope="row"] { text-align: left; font-weight: 600; white-space: nowrap; vertical-align: top; }
+table.compare td { vertical-align: top; min-width: 150px; }
+ul.tight { margin: 0; padding-left: 18px; } ul.tight li { margin: 2px 0; }
+textarea.addr { width: 100%; font: 14px/1.5 var(--mono); padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); resize: vertical; }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--slate-soft); color: var(--slate); }
+.panel.flat { border-style: dashed; }
