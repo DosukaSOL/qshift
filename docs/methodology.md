@@ -79,3 +79,24 @@ Each RPC call records its context slot. A report states the minimum and maximum 
 ## Verification
 
 `verifyManifest` checks, in order: structure; digest; every snapshot's SHA-256; engine and ruleset version; replay equality; whether the embedded capability manifest is one the engine ships; freshness (24 hours by default); authenticity (always "not done": manifests are unsigned). Failure of structure, digest, snapshot hashes or replay fails verification. Version mismatch, an unknown capability manifest and staleness are cautions.
+
+## Verification outcomes
+
+Verifying a report gives one of four outcomes. Only the first is shown as verified.
+
+| Outcome | Meaning |
+| --- | --- |
+| reproduced | The file is intact, this engine re-derives the same findings from the evidence inside it, and its capability manifest is one this build knows. |
+| integrity-only | Intact and replayed, but the capability manifest was not checked against a catalogue. |
+| inconclusive | Intact, but a verdict cannot be reached: made by another engine or ruleset version, unknown capability manifest, or dated in the future. |
+| failed | Modified, malformed, or the evidence does not produce the report. |
+
+None of these says who made the report or that the evidence matches the chain. Use "compare with live state" for the second; the first needs signatures, which do not exist yet.
+
+## What "complete" coverage means
+
+Coverage is complete when every account referenced within the scan's budgets was read and interpreted, nothing was cut off, and every inventory entry names the scanned address as owner or authority. It does not mean every asset or exposure of an address was found: holdings under programs QSHIFT cannot parse, liquidity positions and anything outside the budgets are not covered, and the report says so.
+
+## Plain-language layer
+
+The site puts a verdict, a few yes/no answers and a status symbol in front of each report (`apps/web/src/plain.ts`). It is derived only from the report's findings and adds no facts. Symbols: OK, Review, Risk, Not yet, Unknown; each has a colour, a shape and a word. Classical (Ed25519) signing is shown as "Not yet", never as a risk; "Risk" is reserved for a present power over holders' funds, such as a Token-2022 permanent delegate.

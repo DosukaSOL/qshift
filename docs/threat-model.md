@@ -40,7 +40,9 @@ The GitHub Pages site has no QSHIFT server, which changes a few things:
 | Supply chain of the page | Served from this repository's Pages build. Modules are the source with types stripped; no third-party script, font or analytics. A compromise of the repository or of GitHub Pages would compromise the site |
 | Network policy | CSP by `<meta>`: `script-src 'self'`, `connect-src https:`. `connect-src` is broad because a visitor may choose their own RPC provider. The page holds no secret to exfiltrate and no script from elsewhere can run |
 | Clickjacking | `frame-ancestors` cannot be set from a meta tag. The site has no action that moves value, so framing gains an attacker nothing beyond a misleading presentation |
-| Custom RPC endpoint | HTTPS only; stored in that browser's local storage; never sent anywhere except as the request target |
+| Custom RPC endpoint | HTTPS only; URLs with a username or password refused; kept in memory for the tab unless the visitor ticks "Remember" (then in that browser's local storage); never sent anywhere except as the request target; never combined with public endpoints |
+| Hostile or faulty RPC provider | Each provider must return the cluster's known genesis hash before its reads are used; responses must be JSON-RPC 2.0, match the request id, carry exactly one of result/error; owner-query results must be owned by the queried program; lamports kept as exact u64. A provider can still lie about account contents: responses are not state proofs |
+| Forged or misdated report | Only the outcome "reproduced" is shown as verified. Unknown capability manifest, other engine version or a future timestamp give "inconclusive". Reports are unsigned: integrity, not authenticity |
 | Privacy | The RPC operator sees the visitor's IP and requested accounts. QSHIFT sees nothing |
 | Look-alike sites | The real site never asks for a wallet, seed phrase or signature. That sentence is on every page |
 

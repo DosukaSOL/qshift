@@ -40,100 +40,166 @@ p.l{font-size:30px;color:var(--soft);font-weight:500;line-height:1.4;margin-top:
 .node small{display:block;font-size:19px;color:var(--soft);font-weight:500;margin-top:3px}
 .node.c0{background:#2a2358;border-color:var(--violet);font-size:32px;padding:22px 36px}
 .big{font-size:44px;font-weight:800;color:var(--mint)}
+
+/* v2: the plain-answer interface */
+.ic{flex:none;display:block}
+.fact3{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:44px}
+.fc{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:40px 40px 44px}
+.fc.now{border-color:#3ddc97;box-shadow:0 0 60px #3ddc9726}
+.fc .w{display:flex;align-items:center;gap:14px;font-size:26px;font-weight:800;color:var(--soft);white-space:nowrap}
+.fc.now .w{color:#3ddc97}
+.fc b{display:block;font-size:40px;font-weight:800;line-height:1.18;margin-top:24px}
+.fc span{display:block;font-size:26px;color:var(--soft);margin-top:16px;line-height:1.42;font-weight:500}
+.ui{background:#100e22;border:1.5px solid #302b54;border-radius:20px;padding:30px 32px;margin-top:36px;box-shadow:0 30px 90px #0008}
+.verdict{display:grid;grid-template-columns:72px 1fr;gap:26px;align-items:center;padding:24px 30px;border-radius:16px;border:2px solid #3ddc97;background:#0f3a2a}
+.verdict small{display:block;font-size:19px;font-weight:700;color:#3ddc97}
+.verdict b{display:block;font-size:36px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.verdict p{font-size:22px;margin-top:6px;font-weight:500;color:#eceaf7}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:18px}
+.tile{background:#191634;border:1.5px solid #302b54;border-radius:14px;padding:20px 22px 22px}
+.tile .q{font-size:19px;font-weight:600;color:#a8a4c2}
+.tile .ans{display:flex;align-items:center;gap:12px;font-size:28px;font-weight:800;margin-top:12px;white-space:nowrap}
+.tile p{font-size:17px;color:#a8a4c2;line-height:1.4;margin-top:10px;font-weight:500}
+.sym{margin-top:30px}
+.symrow{display:grid;grid-template-columns:60px 270px 1fr;gap:30px;align-items:center;padding:23px 0;border-bottom:1.5px solid #2a2650}
+.symrow:last-child{border-bottom:0}
+.symrow b{font-size:40px;font-weight:800}
+.symrow span{font-size:30px;color:var(--soft);font-weight:500}
+.keep{display:flex;gap:44px;margin-top:52px;font-size:28px;font-weight:700}
+.keep span{display:flex;gap:14px;align-items:center}
+.rowx{display:grid;grid-template-columns:40px 1fr auto;gap:22px;align-items:center;background:#191634;border:1.5px solid #302b54;border-radius:14px;padding:22px 26px;margin-top:14px}
+.rowx.danger{border-color:#ff8c9c;box-shadow:0 0 40px #ff8c9c22}
+.rowx b{display:block;font-size:27px;font-weight:700}
+.rowx span.d{display:block;font-size:20px;color:#a8a4c2;margin-top:4px}
+.rowx .go{font-size:21px;font-weight:700;border:1.5px solid #302b54;border-radius:8px;padding:9px 18px}
+.ex{position:absolute;right:96px;top:70px;color:#a8a4c2;font-size:21px;font-weight:600;border:1.5px dashed #46407a;padding:7px 15px;border-radius:8px}
+.out{display:flex;gap:16px;margin-top:34px;align-items:center;font-size:24px;color:var(--soft);font-weight:600}
+.out i{font-style:normal;font-size:23px;font-weight:800;padding:8px 16px;border-radius:8px}
+.out .o1{background:#0f3a2a;color:#3ddc97}.out .o2{background:#2a2358;color:var(--violet)}.out .o3{background:#3c2f12;color:var(--amber)}.out .o4{background:#47192a;color:#ff8c9c}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:40px}
+.stat{display:grid;grid-template-columns:150px 1fr;gap:24px;align-items:center;padding:18px 0;border-bottom:1.5px solid #2a2650}
+.stat:last-child{border-bottom:0;padding-bottom:0}.stat:first-of-type{padding-top:6px}
+.stat em{font-style:normal;font-size:52px;font-weight:800;color:var(--mint);letter-spacing:-.02em}
+.stat span{font-size:24px;color:var(--soft);font-weight:500;line-height:1.35;margin:0;display:block}
+.li{display:grid;grid-template-columns:34px 1fr;gap:16px;align-items:start;font-size:25px;font-weight:600;line-height:1.35;padding:13px 0}
+.li svg{margin-top:2px}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute"><defs>
 <g id="mk"><path d="M704 352A352 352 0 1 0 352 704L352 584A232 232 0 1 1 584 352Z" fill="#9b87ff"/><path d="M784 432A352 352 0 0 1 432 784L432 664A232 232 0 0 0 664 432Z" fill="#25d9a8"/></g>
-<g id="mka"><path d="M704 352A352 352 0 1 0 352 704L352 584A232 232 0 1 1 584 352Z" fill="currentColor" opacity=".5"/><path d="M784 432A352 352 0 0 1 432 784L432 664A232 232 0 0 0 664 432Z" fill="currentColor"/></g>
+<g id="s-ok"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z" fill="#3ddc97"/><path d="M7.5 12.4l3 3 6-6.4" fill="none" stroke="#15122e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="s-look"><path d="M12 2.8 22.4 20.6H1.6z" fill="#f0b13a"/><path d="M12 9.2v5.2M12 17.2v.6" fill="none" stroke="#15122e" stroke-width="2.3" stroke-linecap="round"/></g>
+<g id="s-danger"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" fill="#ff8c9c"/><path d="M12 7v6.4M12 16.4v.8" fill="none" stroke="#15122e" stroke-width="2.3" stroke-linecap="round"/></g>
+<g id="s-wait"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z" fill="#a8a4c2"/><path d="M12 6.8V12l3.4 2" fill="none" stroke="#15122e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="s-unknown"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z" fill="#a8a4c2"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.9 2.4c-.8.5-1.3 1-1.3 2M12 16.8v.6" fill="none" stroke="#15122e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></g>
 </defs></svg>
 
 <section class="g" id="g2">
-  <div class="k">Why now</div>
-  <h2>Solana has a <i>post-quantum</i> roadmap. Two tracks, two dates.</h2>
-  <div class="row">
-    <div class="c v"><span class="tag tgt">Target · Q1 2027</span><b>Recovery keys for assets</b><span>A native program to pre-register backup keys under post-quantum schemes: Falcon-512, ML-DSA-44, SLH-DSA-128s. Mainnet goal: 31 March 2027.</span></div>
-    <div class="c v"><span class="tag tgt">Target · end of 2027</span><b>Quantumglow for consensus</b><span>Validator votes move from BLS12-381 to a hash-based signature scheme. Nothing for asset owners to do.</span></div>
-    <div class="c m"><span class="tag done">Today</span><b>No action needed</b><span>That is the Solana Foundation’s own guidance for asset owners. These are goals, not promises.</span></div>
+  <div class="k">The short version</div>
+  <h2>Quantum computers are coming.<br><i>You have time.</i></h2>
+  <div class="fact3" style="margin-top:40px">
+    <div class="fc now"><div class="w"><svg class="ic" viewBox="0 0 24 24" width="34" height="34"><use href="#s-ok"/></svg>Today</div><b>Nothing to do</b><span>The Solana Foundation’s own guidance for asset owners: no action needed.</span></div>
+    <div class="fc"><div class="w"><svg class="ic" viewBox="0 0 24 24" width="34" height="34"><use href="#s-wait"/></svg>Target · Q1 2027</div><b>Wallet protection</b><span>Recovery keys: register a quantum-proof backup key for the wallet you already have.</span></div>
+    <div class="fc"><div class="w"><svg class="ic" viewBox="0 0 24 24" width="34" height="34"><use href="#s-wait"/></svg>Target · end of 2027</div><b>Network upgrade</b><span>Validator votes move to a hash-based signature scheme. Nothing for you to do.</span></div>
   </div>
-  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">Source: Solana Foundation, 3 Dec 2026</div>
+  <p class="l" style="margin-top:44px">QSHIFT turns that roadmap into a plain answer for any wallet or token.</p>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">Goals, not promises · Source: Solana Foundation, 3 Dec 2026</div>
 </section>
 
 <section class="g" id="g3">
-  <div class="k">The question</div>
-  <h2>Every asset answers to <i>keys</i>.<br>Do you know which ones?</h2>
-  <svg style="position:absolute;left:0;top:0" width="1600" height="900"><g fill="none" stroke="#5a52a0" stroke-width="3"><path d="M800 600 L400 470"/><path d="M800 600 L1200 470"/><path d="M800 600 L400 730"/><path d="M800 600 L1200 730"/></g></svg>
-  <div class="node c0" style="left:672px;top:556px">Your token</div>
-  <div class="node" style="left:180px;top:420px">Mint authority<small>can create more supply</small></div>
-  <div class="node" style="left:1110px;top:420px">Freeze authority<small>can freeze holder accounts</small></div>
-  <div class="node" style="left:180px;top:690px">Permanent delegate<small>can move anyone’s tokens</small></div>
-  <div class="node" style="left:1110px;top:690px">Upgrade authority<small>can replace program code</small></div>
-  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div>
+  <div class="k">What you get</div>
+  <h2>Paste an address. Get a <i>plain answer</i>.</h2>
+  <div class="ui" style="zoom:1.2;margin-top:34px;padding:26px 26px">
+    <div class="verdict"><svg class="ic" viewBox="0 0 24 24" width="72" height="72"><use href="#s-ok"/></svg><div><small>OK</small><b>Nothing to do today</b><p>This wallet works like every other Solana wallet today. You don’t need to migrate or move anything.</p></div></div>
+    <div class="tiles" style="gap:16px">
+      <div class="tile" style="padding:20px 18px 22px"><div class="q">Do I need to migrate now?</div><div class="ans" style="font-size:25px;gap:10px"><svg class="ic" viewBox="0 0 24 24" width="30" height="30"><use href="#s-ok"/></svg>No</div><p>Solana’s upgrade for wallets isn’t live yet. Nobody needs to.</p></div>
+      <div class="tile" style="padding:20px 18px 22px"><div class="q">Is it quantum-proof today?</div><div class="ans" style="font-size:25px;gap:10px"><svg class="ic" viewBox="0 0 24 24" width="30" height="30"><use href="#s-wait"/></svg>Not yet</div><p>No Solana wallet is. Nothing can break today’s signatures.</p></div>
+      <div class="tile" style="padding:20px 18px 22px"><div class="q">Is anything wrong right now?</div><div class="ans" style="font-size:25px;gap:10px"><svg class="ic" viewBox="0 0 24 24" width="30" height="30"><use href="#s-ok"/></svg>No</div><p>We found nothing that needs attention.</p></div>
+      <div class="tile" style="padding:20px 18px 22px"><div class="q">What should I do?</div><div class="ans" style="font-size:25px;gap:10px"><svg class="ic" viewBox="0 0 24 24" width="30" height="30"><use href="#s-ok"/></svg>Nothing for now</div><p>Keep your seed phrase private. Ignore “move funds before quantum”.</p></div>
+    </div>
+  </div>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">No wallet connection · nothing to sign</div>
 </section>
 
 <section class="g" id="g4">
-  <div class="k">What a report tells you</div>
-  <h2>Two questions, <u>kept apart</u>.</h2>
-  <div class="row">
-    <div class="c"><span class="tag a">Admin control</span><b>What can this role do today?</b><span>Mint, freeze, permanent delegate, transfer hooks, upgrade authority, delegated allowances. Ordinary admin risk, with a severity.</span></div>
-    <div class="c v"><span class="tag tgt">Cryptographic transition</span><b>How is this role authorized?</b><span>A classical Ed25519 signature, an M-of-N multisig, a program-controlled address — or unknown. One finding per authority edge.</span></div>
+  <div class="k">How to read it</div>
+  <h2>A symbol, a colour and a word. <i>Every time.</i></h2>
+  <div class="sym">
+    <div class="symrow"><svg class="ic" viewBox="0 0 24 24" width="56" height="56"><use href="#s-ok"/></svg><b>OK</b><span>Nothing to do.</span></div>
+    <div class="symrow"><svg class="ic" viewBox="0 0 24 24" width="56" height="56"><use href="#s-look"/></svg><b>Review</b><span>Worth a look. Not urgent.</span></div>
+    <div class="symrow"><svg class="ic" viewBox="0 0 24 24" width="56" height="56"><use href="#s-danger"/></svg><b>Risk</b><span>A real risk. Know it before you hold or sign.</span></div>
+    <div class="symrow"><svg class="ic" viewBox="0 0 24 24" width="56" height="56"><use href="#s-wait"/></svg><b>Not yet</b><span>Waiting on Solana’s upgrade. Nothing to do meanwhile.</span></div>
+    <div class="symrow"><svg class="ic" viewBox="0 0 24 24" width="56" height="56"><use href="#s-unknown"/></svg><b>Unknown</b><span>We couldn’t read it, and we say so. Never rounded up to “fine”.</span></div>
   </div>
-  <p class="l">Revoking an authority removes an admin power. It never makes a token “quantum-safe”, and a report never says it does.</p>
-  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">31 public rules · ruleset 2026.12.0</div>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">Light and dark · phone and desktop</div>
 </section>
 
 <section class="g" id="g5">
-  <div class="k">The vocabulary</div>
-  <h2>Six labels. <i>Unknown</i> is never rounded up to “fine”.</h2>
-  <div class="lab">
-    <span class="chip cl"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Classical authorization observed</span><span><em>Ed25519 signature.</em> Normal today; a conditional future exposure.</span>
-    <span class="chip mx"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Mixed dependencies</span><span>Some roles classical, others not fully traced.</span>
-    <span class="chip un"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Unknown</span><span>Not enough evidence, e.g. a program-controlled address.</span>
-    <span class="chip na"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Not applicable</span><span>No such role. Not a security claim.</span>
-    <span class="chip pq" style="opacity:.55"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Recovery registered</span><span><em>Reserved.</em> Cannot be produced until the registry is live and verified.</span>
-    <span class="chip pq" style="opacity:.55"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>PQ authorization verified</span><span><em>Reserved.</em> No cluster qualifies today.</span>
+  <div class="k">Your portfolio</div>
+  <h2>Your wallet can be fine.<br><i>Your tokens</i> are another question.</h2>
+  <span class="ex">Example wallet · test data</span>
+  <div style="margin-top:34px">
+    <div class="rowx"><svg class="ic" viewBox="0 0 24 24" width="40" height="40"><use href="#s-ok"/></svg><div><b>No special admin powers found</b><span class="d mono">HtQv…yytyn</span></div><span class="go">Open</span></div>
+    <div class="rowx"><svg class="ic" viewBox="0 0 24 24" width="40" height="40"><use href="#s-look"/></svg><div><b>This token has 3 admin powers worth knowing</b><span class="d mono">9nsry…But4z</span></div><span class="go">Open</span></div>
+    <div class="rowx danger"><svg class="ic" viewBox="0 0 24 24" width="40" height="40"><use href="#s-danger"/></svg><div><b>Heads-up: someone can move or burn holders’ tokens</b><span class="d mono">DpAjd…onxWm</span></div><span class="go">Open</span></div>
   </div>
+  <p class="l" style="margin-top:26px;font-size:27px">One tap checks every token a wallet holds: can more be minted, can balances be frozen, can someone take them.</p>
   <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div>
 </section>
 
 <section class="g" id="g6">
-  <div class="k">Don’t trust it. Check it.</div>
-  <h2>Every report carries its <i>own evidence</i>.</h2>
-  <div class="flow">
-    <div class="c"><b>Acquire</b><span>Bounded read-only RPC. Each call records its slot.</span></div><div class="ar">→</div>
-    <div class="c"><b>Evaluate</b><span>Pure and deterministic. No network, clock or randomness.</span></div><div class="ar">→</div>
-    <div class="c"><b>Manifest</b><span class="mono" style="font-size:21px">RFC 8785 canonical JSON + SHA-256 digest</span></div><div class="ar">→</div>
-    <div class="c m"><b>Verify</b><span>Replay the rules in your browser. Same input, same answer.</span></div>
+  <div class="k">Under the hood</div>
+  <h2>Two questions, <u>kept apart</u>.</h2>
+  <div class="row" style="zoom:1.1;margin-top:40px">
+    <div class="c"><span class="tag a">Admin control</span><b>What can this role do today?</b><span>Mint, freeze, permanent delegate, transfer hooks, upgrade authority, delegated allowances. Ordinary admin risk, with a severity.</span></div>
+    <div class="c v"><span class="tag tgt">Cryptographic transition</span><b>How is this role authorized?</b><span>A classical Ed25519 signature, an M-of-N multisig, a program-controlled address, or unknown. One finding per authority.</span></div>
   </div>
-  <p class="l">Integrity, not authenticity: a matching digest shows the file is intact, not who made it — and an RPC answer is not a state proof. QSHIFT says so on the page.</p>
-  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">Zero runtime dependencies</div>
+  <p class="l" style="font-size:31px;margin-top:44px">Revoking an authority removes an admin power. It never makes a token “quantum-safe”, and a report never says it does.</p>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">31 public rules · ruleset 2026.12.0 · SPL Token, Token-2022, loaders, stake</div>
 </section>
 
 <section class="g" id="g7">
-  <div class="k">Safe by construction</div>
-  <h2>What QSHIFT will <u>never</u> ask you for.</h2>
-  <div class="no">
-    <div>Your seed phrase</div><div>A wallet connection</div><div>A signature</div><div>A private key</div><div>An account or email</div><div>To move your funds</div>
+  <div class="k">Don’t trust it. Check it.</div>
+  <h2>Every answer carries its <i>proof</i>.</h2>
+  <div class="flow" style="zoom:1.12;margin-top:40px">
+    <div class="c"><b>Read</b><span>Public RPC, read-only. Each provider must prove which chain it serves.</span></div><div class="ar">→</div>
+    <div class="c"><b>Snapshot</b><span>The exact account bytes, slot and SHA-256 of every account read.</span></div><div class="ar">→</div>
+    <div class="c"><b>Rules</b><span>A pure function. Same input, same findings.</span></div><div class="ar">→</div>
+    <div class="c m"><b>Replay</b><span>Your browser re-runs it. Canonical JSON (RFC 8785) + SHA-256.</span></div>
   </div>
-  <p class="l">Read-only end to end. No signing or sending code exists in the engine, and a test fails if any appears.</p>
-  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">If a site asks for these, it is not QSHIFT</div>
+  <div class="out" style="margin-top:48px;font-size:26px;white-space:nowrap">Four outcomes. Only the first counts as verified: <i class="o1">Reproduced</i><i class="o2">Integrity only</i><i class="o3">Inconclusive</i><i class="o4">Failed</i></div>
+  <p class="l" style="margin-top:34px;font-size:28px">If one data provider fails, another takes over, and the report names which one answered.</p>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">Integrity, not authenticity: reports are unsigned, and say so</div>
 </section>
 
 <section class="g" id="g8">
-  <div class="k">Honest limits</div>
-  <h2>What it is <u>not</u>.</h2>
-  <div class="row">
-    <div class="c"><b>Not a “quantum-safe” badge</b><span>No score, no certification, no pay-for-verified mark.</span></div>
-    <div class="c"><b>Not an audit</b><span>Open source is not assurance. No independent security review has happened yet.</span></div>
-    <div class="c"><b>Not a wallet or a token</b><span>No custody, no token sale, no on-chain writes. Migration steps wait for Solana’s real registry.</span></div>
+  <div class="k">Honest by design</div>
+  <h2>Tested against the real chain.<br><i>Clear about its limits.</i></h2>
+  <div class="two">
+    <div class="c m" style="padding:30px 36px 32px"><b style="font-size:30px">Live checks on every push</b>
+      <div class="stat" style="margin-top:14px"><em>7 / 7</em><span>mainnet and devnet scans match public facts about USDC, PayPal USD, wSOL and the token programs</span></div>
+      <div class="stat"><em>0</em><span>mismatches in 84 live checks: QSHIFT’s parsers against the RPC node’s own decoder, and real scans replayed</span></div>
+    </div>
+    <div class="c" style="padding:30px 36px 32px"><b style="font-size:30px">What it is not</b>
+      <div style="margin-top:14px">
+      <div class="li"><svg class="ic" viewBox="0 0 24 24" width="30" height="30"><use href="#s-unknown"/></svg><div>Not a “quantum-safe” badge or a score</div></div>
+      <div class="li"><svg class="ic" viewBox="0 0 24 24" width="30" height="30"><use href="#s-unknown"/></svg><div>Not an audit: no independent review yet</div></div>
+      <div class="li"><svg class="ic" viewBox="0 0 24 24" width="30" height="30"><use href="#s-unknown"/></svg><div>Not a wallet, a token or a custody product</div></div>
+      <div class="li"><svg class="ic" viewBox="0 0 24 24" width="30" height="30"><use href="#s-ok"/></svg><div>Never asks for a seed phrase, a wallet connection or a signature</div></div>
+      </div>
+    </div>
   </div>
-  <p class="l">What cannot be read is reported as unknown. Independent — not affiliated with the Solana Foundation.</p>
-  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">Results from GitHub Actions, 5 Dec 2026 · read-only</div>
 </section>
 
-<section class="g" id="g9" style="padding-top:150px;text-align:center;background:radial-gradient(1100px 640px at 50% 40%,#241d52 0%,#130f2a 58%,#0b0919 100%)">
-  <div style="display:inline-flex;align-items:center;gap:36px"><svg viewBox="0 0 784 784" width="150" height="150"><use href="#mk"/></svg><span style="font-size:118px;font-weight:800;letter-spacing:.04em">QSHIFT</span></div>
-  <div style="font-size:52px;font-weight:800;margin-top:44px;letter-spacing:-.02em">See who can sign for it.</div>
-  <div class="big" style="margin-top:56px">dosukasol.github.io/qshift</div>
-  <div style="font-size:32px;color:var(--soft);font-weight:600;margin-top:18px">github.com/DosukaSOL/qshift</div>
-  <div style="font-size:24px;color:var(--soft);font-weight:600;margin-top:60px">Free · Open source · Apache-2.0 · Runs in your browser</div>
+<section class="g" id="g9">
+  <div class="k">Try it</div>
+  <h2>Plain answers. <i>Public proof.</i></h2>
+  <p class="l" style="margin-top:26px">Free and open source (Apache-2.0). Runs in your browser. Independent: not affiliated with the Solana Foundation.</p>
+  <div class="row" style="margin-top:44px">
+    <div class="c m"><span class="tag done">Website</span><b class="mono" style="font-size:38px">dosukasol.github.io/qshift</b><span>Paste a wallet or a token. No install, no account.</span></div>
+    <div class="c v"><span class="tag tgt">Source</span><b class="mono" style="font-size:38px">github.com/DosukaSOL/qshift</b><span>Engine, rules, tests and this site. Read it, run it, break it.</span></div>
+  </div>
+  <div class="keep"><span><svg class="ic" viewBox="0 0 24 24" width="34" height="34"><use href="#s-ok"/></svg>No wallet connection</span><span><svg class="ic" viewBox="0 0 24 24" width="34" height="34"><use href="#s-ok"/></svg>No seed phrase</span><span><svg class="ic" viewBox="0 0 24 24" width="34" height="34"><use href="#s-ok"/></svg>Nothing to sign</span></div>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div>
 </section>
 </body></html>

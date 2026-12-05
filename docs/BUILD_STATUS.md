@@ -1,8 +1,21 @@
 # Build status
 
-**As of:** 5 December 2026 · engine 0.1.0 · ruleset 2026.12.0 · capability manifest 2026-12-05.1
+**As of:** 5 December 2026 · engine 0.2.0 · ruleset 2026.12.0 · capability manifest 2026-12-05.1
 
 This is the completion report for the first build. It is written to be checked, not to impress. "Tested" means a test in this repository exercises it and passed on the date above. Live coverage is limited to the six-account smoke test described below, and nothing has had an independent security review.
+
+## Second iteration (audit remediation), same day
+
+The first build was audited against commit `d4e5b03`. The findings, their reproduction on that commit, the fixes and what remains are in [`AUDIT_REMEDIATION.md`](../AUDIT_REMEDIATION.md). In short:
+
+- 13 of 14 P0 findings fixed with regression tests that fail on the baseline; QS-010 (lockfile, SHA-pinned actions, SBOM) is blocked without registry access.
+- Suite: 74 tests, 74 pass. Typecheck clean. Secret scan clean. Browser test passes, including a four-size × two-theme layout matrix.
+- Live, in GitHub Actions on commit `e48b858`: smoke test 7 of 7; new differential test 84 comparisons against the RPC node's own decoder and replayed scans, 0 mismatches, 1 step skipped (provider refused a discovery method).
+- The site now leads every result with a plain verdict and status symbols; the technical report sits under "Technical details". Wallet results can check each token held.
+- Engine version is 0.2.0 because evaluation output changed (coverage semantics). Reports made by 0.1.0 verify as "inconclusive", not "failed".
+- Not started: protocol adapters (Pump.fun, PumpSwap, Raydium, Meteora, Squads, SPL Governance, Loader v4), hosted API persistence, Pulse statistics. Not tested live: a large real portfolio, stake accounts, testnet.
+
+The sections below describe the first build and are kept for the record; where they differ from the list above, the list above is current.
 
 ## Environment the build ran in
 

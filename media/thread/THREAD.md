@@ -1,83 +1,97 @@
-# Launch thread
+# Launch thread (second edition)
 
-Nine posts. Post 1 carries the intro video; posts 2–9 each carry the graphic named beside them. Every post is under 280 characters.
+Nine posts. Post 1 carries the intro video; posts 2–9 each carry the graphic named beside them. Every post is under 280 characters. Posts 2–5 are for everyone; posts 6–8 are the technical ones.
 
-**1 — video: `qshift-intro.mp4`**
+**1 — video: `qshift-intro-v2.mp4`**
 
-Introducing QSHIFT.
+Is your Solana wallet ready for quantum computers?
 
-Paste any Solana address and see who can sign for it, how each role is authorized, and what the post-quantum transition changes.
+QSHIFT gives a plain answer for any wallet or token:
+✅ fine
+⚠️ worth a look
+🛑 real risk
 
 No wallet connection. Nothing to sign. Runs in your browser.
 
 https://dosukasol.github.io/qshift/
 
-**2 — `qshift-thread-02-roadmap.png`**
+**2 — `qshift-thread-02-short-version.png`**
 
-Why now: on Dec 3 the Solana Foundation published its post-quantum roadmap.
+The short version: you have time.
 
-• Recovery keys for assets: target Q1 2027
-• Quantumglow for consensus: target end of 2027
+On Dec 3 the Solana Foundation published its post-quantum roadmap:
+• today: no action needed
+• Q1 2027 target: recovery keys for wallets
+• end of 2027 target: network upgrade
 
-Their guidance for asset owners today: no action needed. QSHIFT agrees, and never says otherwise.
+Goals, not promises. QSHIFT tracks them for you.
 
-**3 — `qshift-thread-03-keys.png`**
+**3 — `qshift-thread-03-plain-answer.png`**
 
-In plain words: every token, wallet and program answers to keys.
+Paste an address, get answers a human can read:
 
-Someone can mint more. Someone can freeze accounts. Someone can upgrade the code.
+• Do I need to migrate now?
+• Is it quantum-proof today?
+• Is anything wrong right now?
+• What should I do?
 
-Before asking “is it quantum-safe?”, ask the simpler question: who holds those keys?
+One verdict on top. The full technical report is still there, folded under “Technical details”.
 
-**4 — `qshift-thread-04-two-questions.png`**
+**4 — `qshift-thread-04-symbols.png`**
 
-A QSHIFT report keeps two questions apart:
+Every answer has a symbol, a colour and a word, so nothing depends on colour alone.
+
+✅ OK
+⚠️ Review
+🛑 Risk
+🕓 Not yet
+❔ Unknown
+
+“Unknown” is never rounded up to “fine”. If QSHIFT couldn't read something, it says so.
+
+**5 — `qshift-thread-05-your-tokens.png`**
+
+A wallet can be fine while a token inside it isn't.
+
+One tap checks every token you hold:
+• can more be minted?
+• can balances be frozen?
+• can someone move or burn your tokens? (Token-2022 permanent delegate)
+
+Each token gets its own verdict.
+
+**6 — `qshift-thread-06-two-questions.png`**
+
+Under the hood, a report keeps two questions apart:
 
 1. Admin control: what can this role do today? (mint, freeze, permanent delegate, transfer hook, upgrade authority)
-2. Cryptographic transition: how is it authorized? (Ed25519, M-of-N multisig, PDA, or unknown)
+2. Cryptographic transition: how is it authorized? (Ed25519, M-of-N multisig, PDA, unknown)
 
-**5 — `qshift-thread-05-labels.png`**
-
-Six labels, nothing else.
-
-“Classical authorization observed” means an Ed25519 signature: normal today, a conditional future exposure.
-
-“Unknown” is never rounded up to “fine”. And the two PQ labels can't appear until Solana's registry is live and verified.
-
-**6 — `qshift-thread-06-evidence.png`**
+**7 — `qshift-thread-07-proof.png`**
 
 Don't trust it. Check it.
 
-Every report ships with the exact account bytes, slots and rule versions it was computed from, hashed over canonical JSON (RFC 8785 + SHA-256).
+Each report carries the exact account bytes, slots and rule versions behind it, hashed over canonical JSON (RFC 8785 + SHA-256).
 
-Replay the rules in your browser: same input, same answer.
+Your browser replays the rules: same input, same findings. Only “reproduced” counts as verified.
 
-**7 — `qshift-thread-07-never-asks.png`**
+**8 — `qshift-thread-08-honest.png`**
 
-What QSHIFT will never ask for:
+Tested against the real chain on every push:
+• 7/7 live mainnet + devnet scans match public facts
+• 0 mismatches in 84 live checks vs the RPC node's own decoder
 
-✕ seed phrase
-✕ wallet connection
-✕ signature
-✕ private key
-
-It is read-only by construction: there is no signing or sending code in the engine, and a test fails if any appears. If a site asks, it isn't QSHIFT.
-
-**8 — `qshift-thread-08-limits.png`**
-
-What it is not:
-
-• not a “quantum-safe” badge or a score
-• not an audit (no independent review yet)
-• not a wallet, a token or a custody product
-
-Revoking a mint authority removes an admin power. It doesn't make anything post-quantum. We say so on every report.
+Clear about limits: not an audit, not a “quantum-safe” badge, never asks for a seed phrase or a signature.
 
 **9 — `qshift-thread-09-links.png`**
 
-Free, open source (Apache-2.0), zero runtime dependencies, independent of the Solana Foundation.
+Free, open source (Apache-2.0), independent of the Solana Foundation.
 
 Try it: https://dosukasol.github.io/qshift/
 Code: https://github.com/DosukaSOL/qshift
 
-Paste a mint. See who can sign for it.
+Paste a wallet. Get a plain answer.
+
+---
+
+The numbers in post 8 are from GitHub Actions run `ci` on commit `e48b858` (5 December 2026): `live-smoke` 7 of 7, `live-differential` 84 comparisons, 0 mismatches, 1 step skipped (a public endpoint refused `getTokenLargestAccounts`). Re-check them before posting on a later date.

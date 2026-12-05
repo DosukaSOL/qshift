@@ -117,3 +117,17 @@ test("QS-012: a report dated in the future is not 'recent'", async () => {
     assert.equal((await verifyManifest(broken, { now })).outcome, "failed");
   }
 });
+
+test("a report from an earlier engine version is inconclusive, never 'failed' and never 'verified'", async () => {
+  const m = await scan(new FixtureRpcAdapter(new Map(world.accounts)), cap, { cluster: "localnet", target: a.mintActive!, now });
+  const older = structuredClone(m);
+  older.report.engine.version = "0.1.0";
+  // The older engine worded coverage differently, so its report differs from today's replay.
+  older.report.coverage.notes = ["RPC responses are trusted as returned by the provider; they are not state proofs."];
+  const { digest: _d, ...body } = older;
+  older.digest.value = await digestOf(body);
+  const r = await verifyManifest(older, { now, knownCapabilities: allCapabilities() });
+  assert.equal(r.outcome, "inconclusive");
+  assert.equal(r.ok, false);
+  assert.ok(!r.checks.some((c) => c.status === "fail"));
+});

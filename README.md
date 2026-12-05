@@ -109,7 +109,7 @@ Use your own provider with `--rpc https://…` or `QSHIFT_RPC_URL`. The endpoint
 ### Checks
 
 ```bash
-node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"   # 58 tests
+node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"   # 74 tests
 npx tsc -p tsconfig.json --noEmit                                 # strict typecheck (after pnpm install)
 node scripts/secret-scan.ts                                       # credential tripwire
 node scripts/live-smoke.ts                                        # read-only check against mainnet-beta and devnet
@@ -218,6 +218,8 @@ infra/               PostgreSQL schema and local compose file
 ```
 
 ## Documentation
+
+- [`AUDIT_REMEDIATION.md`](AUDIT_REMEDIATION.md): every audit finding, how it was reproduced, what changed, and what is still open.
 
 | | |
 | --- | --- |
