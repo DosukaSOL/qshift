@@ -274,8 +274,8 @@ export function createApp(config: AppConfig) {
         if (!found) throw new QshiftError("not-found", "Unknown report ID. Scan the address first, or send the manifest itself.");
         manifest = found;
       } else {
-        const check = await verifyManifest(body.manifest, { now: config.now });
-        if (!check.ok) throw new QshiftError("malformed", "The supplied manifest does not verify; refusing to plan from it.");
+        const check = await verifyManifest(body.manifest, { now: config.now, knownCapabilities: allCapabilities() });
+        if (check.outcome !== "reproduced") throw new QshiftError("malformed", `The supplied manifest could not be verified (${check.outcome}); refusing to plan from it.`);
         manifest = validateManifest(body.manifest);
       }
       const origin = body.statedKeyOrigin;

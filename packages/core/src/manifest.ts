@@ -17,6 +17,7 @@ import {
   type ScanReport,
   type SnapshotBundle,
   type VerificationCheck,
+  type VerificationOutcome,
   type VerificationResult,
 } from "@qshift/schemas";
 import { RULESET_VERSION } from "@qshift/rules";
@@ -194,8 +195,18 @@ export interface VerifyOptions {
 export async function verifyManifest(input: unknown, opts: VerifyOptions): Promise<VerificationResult> {
   const checks: VerificationCheck[] = [];
   const push = (id: string, title: string, status: VerificationCheck["status"], detail: string) => checks.push({ id, title, status, detail });
-  const done = (digest: string | null, stale = false, ageSeconds: number | null = null): VerificationResult => ({
-    ok: !checks.some((c) => c.status === "fail"),
+  const done = (digest: string | null, stale = false, ageSeconds: number | null = null): VerificationResult => {
+    const status = (id: string) => checks.find((c) => c.id === id)?.status;
+    let outcome: VerificationOutcome;
+    if (checks.some((c) => c.status === "fail")) outcome = "failed";
+    else if (status("replay") !== "pass" || status("capability") === "warn" || status("timestamp") === "warn") outcome = "inconclusive";
+    else if (status("capability") === undefined) outcome = "integrity-only";
+    else outcome = "reproduced";
+    return result(outcome, digest, stale, ageSeconds);
+  };
+  const result = (outcome: VerificationOutcome, digest: string | null, stale: boolean, ageSeconds: number | null): VerificationResult => ({
+    ok: outcome === "reproduced",
+    outcome,
     mode: "local-replay",
     checks,
     digest,
@@ -273,16 +284,29 @@ export async function verifyManifest(input: unknown, opts: VerifyOptions): Promi
     );
   }
 
-  const ageSeconds = Math.max(0, Math.floor((opts.now().getTime() - Date.parse(manifest.createdAt)) / 1000));
+  // Freshness. A timestamp in the future (beyond a few minutes of clock skew) is not
+  // "recent": it means a wrong clock or an invented date, so no age is reported.
+  const SKEW_SECONDS = 300;
+  const rawAge = Math.floor((opts.now().getTime() - Date.parse(manifest.createdAt)) / 1000);
+  const acquiredAge = Math.floor((opts.now().getTime() - Date.parse(manifest.bundle.acquiredAt)) / 1000);
   const maxAge = opts.maxAgeSeconds ?? 24 * 3600;
-  const stale = ageSeconds > maxAge;
+  const future = !Number.isFinite(rawAge) || !Number.isFinite(acquiredAge) || rawAge < -SKEW_SECONDS || acquiredAge < -SKEW_SECONDS;
+  const ageSeconds = future ? null : Math.max(0, rawAge, acquiredAge);
+  const stale = future || ageSeconds! > maxAge;
+  if (future) {
+    push("timestamp", "Timestamps are plausible", "warn", "The report or its evidence is dated in the future. Its age cannot be established, so it is not treated as recent.");
+  } else {
+    push("timestamp", "Timestamps are plausible", "pass", "Report and evidence are dated in the past.");
+  }
   push(
     "freshness",
     "Report is recent",
     stale ? "warn" : "pass",
-    stale
-      ? `Created ${Math.floor(ageSeconds / 3600)} h ago. On-chain state may have changed; compare with live state.`
-      : `Created ${Math.floor(ageSeconds / 60)} min ago. On-chain state can still have changed since.`,
+    future
+      ? "Age unknown."
+      : stale
+        ? `Evidence read ${Math.floor(ageSeconds! / 3600)} h ago. On-chain state may have changed; compare with live state.`
+        : `Evidence read ${Math.floor(ageSeconds! / 60)} min ago. On-chain state can still have changed since.`,
   );
   push(
     "authenticity",

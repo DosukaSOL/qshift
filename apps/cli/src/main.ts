@@ -145,7 +145,8 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
         }
         if (json) io.out(JSON.stringify({ verification: result, live }, null, 2));
         else {
-          io.out(`Local replay verification: ${result.ok ? "PASSED" : "FAILED"}${result.stale ? " (report is stale)" : ""}`);
+          const word = { reproduced: "PASSED (reproduced)", "integrity-only": "INTEGRITY ONLY (capability provenance not checked)", inconclusive: "INCONCLUSIVE (not verified)", failed: "FAILED" }[result.outcome];
+          io.out(`Local replay verification: ${word}${result.stale ? " (report is stale)" : ""}`);
           for (const c of result.checks) io.out(`  ${c.status.toUpperCase().padEnd(7)} ${c.title} — ${c.detail}`);
           if (live) {
             io.out(`Fresh RPC comparison: ${live.identical ? "no differences" : "state differs"}`);

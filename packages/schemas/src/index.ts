@@ -420,9 +420,19 @@ export interface VerificationCheck {
   detail: string;
 }
 
+/**
+ * reproduced: intact, replayed identically by this engine, capability manifest known.
+ * integrity-only: intact and replayed, but capability provenance was not checked.
+ * inconclusive: intact, but something prevents a verdict (other engine version, unknown
+ *   capability manifest, timestamp in the future).
+ * failed: modified, malformed, or the evidence does not produce the report.
+ */
+export type VerificationOutcome = "reproduced" | "integrity-only" | "inconclusive" | "failed";
+
 export interface VerificationResult {
-  /** true only when no check failed. Warnings do not fail verification. */
+  /** true only when outcome is "reproduced". Nothing weaker may be shown as verified. */
   ok: boolean;
+  outcome: VerificationOutcome;
   mode: "local-replay";
   checks: VerificationCheck[];
   digest: string | null;

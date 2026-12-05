@@ -167,6 +167,9 @@ export async function acquire(rpc: RpcAdapter, opts: AcquireOptions): Promise<Sn
   };
 
   const seen = new Set<string>([target]);
+  // Graph nodes and inventory accounts have separate budgets: a wallet holding many
+  // tokens must not use up the budget for the accounts those tokens point to.
+  let graphNodes = 1;
   let frontier: string[] = [target];
 
   for (let depth = 0; frontier.length > 0; depth++) {
@@ -194,8 +197,11 @@ export async function acquire(rpc: RpcAdapter, opts: AcquireOptions): Promise<Sn
     const enqueue = (address: string) => {
       if (seen.has(address) || address === PROGRAM_IDS.system) return;
       seen.add(address);
-      if (seen.size > bounds.maxNodes) unfetched.push({ address, reason: "node-bound" });
-      else next.push(address);
+      if (graphNodes >= bounds.maxNodes) unfetched.push({ address, reason: "node-bound" });
+      else {
+        graphNodes++;
+        next.push(address);
+      }
     };
 
     // Owner inventory and metadata derivation apply to the scan target only.

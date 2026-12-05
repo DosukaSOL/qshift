@@ -194,6 +194,21 @@ export function evaluate(bundle: SnapshotBundle, capability: ClusterCapability):
     notes.push(`Accounts were read across ${slotDrift + 1} slots (${bundle.slotMin}–${bundle.slotMax}). A multi-call scan is not an atomic snapshot.`);
   }
   if (bundle.inventoryTruncated) notes.push(`Inventory stopped at ${bundle.bounds.maxInventoryAccounts} accounts; more exist.`);
+  // An inventory entry is only trusted if the account itself names the target as its
+  // owner (token) or authority (stake). Anything else is reported, not silently dropped.
+  let inventoryMismatch = 0;
+  for (const address of bundle.inventoryTokenAccounts) {
+    const p = nodes.get(address)?.parsed;
+    if (!(p?.kind === "token-account" && p.owner === bundle.target)) inventoryMismatch++;
+  }
+  for (const address of bundle.inventoryStakeAccounts) {
+    const p = nodes.get(address)?.parsed;
+    if (!(p?.kind === "stake" && (p.withdrawer === bundle.target || p.staker === bundle.target))) inventoryMismatch++;
+  }
+  if (inventoryMismatch > 0) notes.push(`${inventoryMismatch} account(s) returned by the owner query do not name this address as their owner or authority and were left out.`);
+  const omitted = bundle.unfetched.length;
+  if (omitted > 0) notes.push(`${omitted} account(s) were not read (scan budget or provider failure).`);
+  notes.push("“Complete” means every account referenced within the scan’s budgets was read and interpreted. It does not mean every asset or exposure of this address was found.");
   notes.push("RPC responses are trusted as returned by the provider; they are not state proofs.");
   const targetNode = nodes.get(bundle.target)!;
   const coverage: Coverage = {
@@ -203,6 +218,8 @@ export function evaluate(bundle: SnapshotBundle, capability: ClusterCapability):
       notRetrieved === 0 &&
       unsupportedParsers.length === 0 &&
       truncatedAccounts.length === 0 &&
+      omitted === 0 &&
+      inventoryMismatch === 0 &&
       !bundle.inventoryTruncated,
     nodesFetched: snapshots.size,
     nodesUnfetched: notRetrieved,
@@ -228,7 +245,7 @@ export function evaluate(bundle: SnapshotBundle, capability: ClusterCapability):
     }
     for (const address of [...bundle.inventoryStakeAccounts].sort(compare)) {
       const n = nodes.get(address);
-      if (n?.parsed?.kind === "stake") {
+      if (n?.parsed?.kind === "stake" && (n.parsed.withdrawer === bundle.target || n.parsed.staker === bundle.target)) {
         inventory.stakeAccounts.push({ address, staker: n.parsed.staker, withdrawer: n.parsed.withdrawer, lamports: n.snapshot?.lamports ?? "0" });
       }
     }
