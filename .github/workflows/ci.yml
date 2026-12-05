@@ -18,14 +18,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - name: Install the type checker (exact versions, no install scripts)
-        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund typescript@6.0.3 @types/node@26.6.3
+      - name: Install dev tools from the lockfile (frozen, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Known-vulnerability check
+        run: npm audit --audit-level=high
       - name: Link workspace
         run: node scripts/link-workspace.mjs
       - name: Tests
@@ -45,10 +47,10 @@ jobs:
     timeout-minutes: 10
     if: github.event_name != 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
       - name: Link workspace
@@ -70,10 +72,10 @@ jobs:
     timeout-minutes: 10
     if: github.event_name != 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
       - name: Link workspace

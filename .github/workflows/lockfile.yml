@@ -3,12 +3,14 @@ name: lockfile
 # Generates package-lock.json and an SBOM where the package registry is reachable.
 # The build environment used to develop this repository has no registry access, so the
 # lockfile's integrity hashes are produced here, by npm, from the registry itself.
-# The job only prints and uploads; it does not commit anything.
+# The job only prints and uploads; it does not commit anything. The committed
+# package-lock.json was taken from this job's output. It also fails if the committed
+# lockfile no longer matches what the registry resolves.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["package.json", ".github/workflows/lockfile.yml"]
+    paths: ["package.json", "package-lock.json", ".github/workflows/lockfile.yml"]
 
 permissions:
   contents: read
@@ -18,14 +20,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
       - name: Resolve the lockfile (no install scripts)
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: |
+          cp package-lock.json committed-lock.json 2>/dev/null || true
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Committed lockfile matches
+        run: test ! -f committed-lock.json || diff -u committed-lock.json package-lock.json
       - name: Print the lockfile (base64, one line)
         run: |
           echo "LOCKFILE-BEGIN"
@@ -35,7 +41,7 @@ jobs:
         run: npm sbom --sbom-format cyclonedx --package-lock-only > sbom.cdx.json && wc -c sbom.cdx.json
       - name: Known-vulnerability check
         run: npm audit --package-lock-only --audit-level=high
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: lockfile-and-sbom
           path: |
