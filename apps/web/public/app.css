@@ -53,6 +53,14 @@ nav.modules a:hover { color: var(--ink); background: var(--sunken); }
 nav.modules a[aria-current="page"] { color: var(--ink); background: var(--violet-soft); }
 .top-tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface); }
+.seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 7px 11px; gap: 6px; font-weight: 600; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button svg { width: 16px; height: 16px; fill: currentColor; }
+.seg button[aria-pressed="true"] { background: var(--violet-soft); color: var(--ink); }
+.seg button:hover { color: var(--ink); }
+@media (max-width: 560px) { .seg button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .seg button { padding: 9px 12px; } }
+
 .search { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
 .search input[type="text"] { flex: 1 1 320px; min-width: 0; }
 input[type="text"], select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 9px 11px; }
@@ -140,7 +148,8 @@ td .sub { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2p
 .checks li { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .checks li:last-child { border-bottom: 0; }
 pre { background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; overflow-x: auto; font: 12.5px/1.5 var(--mono); margin: 0 0 12px; }
-.examples { margin: 12px 0 0; font-size: 14px; }
+.examples { margin: 12px 0 0; font-size: 14px; max-width: none; }
+.hero .hint { max-width: none; }
 .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .steps li { counter-increment: step; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 16px 14px 58px; position: relative; }
 .steps li::before { content: counter(step); position: absolute; left: 16px; top: 15px; width: 28px; height: 28px; border-radius: 50%; background: var(--violet-soft); color: var(--violet); font-weight: 700; display: grid; place-items: center; font-size: 14px; }

@@ -73,13 +73,41 @@ async function start(): Promise<void> {
       render();
     }
   });
-  const themeButton = h("button", { type: "button", class: "quiet", "aria-label": "Switch between light and dark theme" }, "Theme");
-  themeButton.addEventListener("click", () => {
-    const current = document.documentElement.getAttribute("data-theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    const next = current === "dark" ? "light" : "dark";
-    applyTheme(next);
-    store("qshift.theme", next);
-  });
+  // Light / Dark switch. Until one is chosen the page follows the device setting.
+  const icon = (d: string): SVGSVGElement => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", d);
+    svg.append(p);
+    return svg;
+  };
+  const SUN = "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5 1 3h-2zm0 20-1-3h2zM2 12l3-1v2zm20 0-3 1v-2zM4.9 4.9l2.9 1.4-1.5 1.5zm14.2 14.2-2.9-1.4 1.5-1.5zM4.9 19.1l1.4-2.9 1.5 1.5zM19.1 4.9l-1.4 2.9-1.5-1.5z";
+  const MOON = "M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z";
+  const effectiveTheme = (): "light" | "dark" => {
+    const set = document.documentElement.getAttribute("data-theme");
+    if (set === "light" || set === "dark") return set;
+    return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  };
+  const lightBtn = h("button", { type: "button", "data-theme-choice": "light" }, icon(SUN), h("span", {}, "Light"));
+  const darkBtn = h("button", { type: "button", "data-theme-choice": "dark" }, icon(MOON), h("span", {}, "Dark"));
+  const themeButton = h("div", { class: "seg", role: "group", "aria-label": "Colour theme" }, lightBtn, darkBtn);
+  const showTheme = () => {
+    const now = effectiveTheme();
+    lightBtn.setAttribute("aria-pressed", String(now === "light"));
+    darkBtn.setAttribute("aria-pressed", String(now === "dark"));
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", now);
+  };
+  for (const [btn, choice] of [[lightBtn, "light"], [darkBtn, "dark"]] as const) {
+    btn.addEventListener("click", () => {
+      applyTheme(choice);
+      store("qshift.theme", choice);
+      showTheme();
+    });
+  }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showTheme);
+  showTheme();
   const nav = h("nav", { class: "modules", "aria-label": "Modules" }, MODULES.map(([href, name]) => h("a", { href, "data-link": true }, name)));
   top.append(h("div", { class: "top-row" }, h("a", { class: "brand", href: "/", "data-link": true, "aria-label": "QSHIFT home" }, mark(), "QSHIFT"), nav, h("div", { class: "top-tools" }, clusterSelect, themeButton)));
 

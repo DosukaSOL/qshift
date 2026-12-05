@@ -127,6 +127,20 @@ try {
   check(/Runs entirely in your browser/.test(await text(d.page)), "home says it runs in the browser");
   await d.page.screenshot({ path: join(shots, "home.png") });
 
+  // Light / dark switch: both themes apply, and the choice survives a reload.
+  const bg = () => d.page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await d.page.click('[data-theme-choice="dark"]');
+  const darkBg = await bg();
+  check((await d.page.getAttribute("html", "data-theme")) === "dark" && darkBg === "rgb(16, 14, 34)", `dark theme applies (${darkBg})`);
+  check((await d.page.getAttribute('[data-theme-choice="dark"]', "aria-pressed")) === "true", "the switch shows dark as selected");
+  await d.page.screenshot({ path: join(shots, "home-dark.png") });
+  await d.page.reload({ waitUntil: "networkidle" });
+  check((await bg()) === darkBg, "the dark choice survives a reload");
+  await d.page.click('[data-theme-choice="light"]');
+  const lightBg = await bg();
+  check(lightBg === "rgb(246, 245, 250)", `light theme applies (${lightBg})`);
+  await d.page.screenshot({ path: join(shots, "home-light.png") });
+
   // Invalid input is explained, not scanned.
   await d.page.fill("input.addr", "BONK");
   await d.page.keyboard.press("Enter");

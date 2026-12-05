@@ -86,6 +86,7 @@ html = html
   .replace('href="/favicon.svg"', 'href="./favicon.svg"')
   .replace('href="/apple-touch-icon.png"', 'href="./apple-touch-icon.png"')
   .replace('href="/app.css"', 'href="./app.css"')
+  .replace('src="/theme.js"', 'src="./theme.js"')
   .replace('src="/m/web/main.ts"', 'src="./m/web/main.js"')
   .replace('<a class="skip" href="#main">Skip to content</a>', '<a class="skip" href="#main" id="skip">Skip to content</a>');
 if (/(?:href|src)="\/[^/]/.test(html)) throw new Error("index.html still has a root-absolute URL");
