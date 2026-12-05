@@ -1,0 +1,196 @@
+/**
+ * DOM and API helpers. All chain-derived text reaches the page through
+ * `textContent` or attributes set by `h()` — never through innerHTML — so token
+ * names, URIs and other untrusted strings cannot inject markup or script.
+ */
+import { LABEL_TEXT, type Label, type Severity } from "@qshift/schemas";
+
+type Child = Node | string | number | null | undefined | false;
+type Attrs = Record<string, string | number | boolean | null | undefined | ((e: Event) => void)>;
+
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...children: (Child | Child[])[]): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (typeof v === "function") el.addEventListener(k.replace(/^on/, ""), v as EventListener);
+    else if (k === "class") el.className = String(v);
+    // CSSOM assignment, not a style attribute: allowed under the strict style-src policy.
+    else if (k === "style") el.style.cssText = String(v);
+    else if (k === "href") el.setAttribute("href", safeHref(String(v)));
+    else el.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const c of children.flat()) {
+    if (c === null || c === undefined || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+/** Only same-origin paths and https links are allowed as hrefs. */
+export function safeHref(href: string): string {
+  if (href.startsWith("/") && !href.startsWith("//")) return href;
+  if (href.startsWith("#")) return href;
+  try {
+    const u = new URL(href);
+    if (u.protocol === "https:") return u.toString();
+  } catch {
+    /* fall through */
+  }
+  return "#";
+}
+
+export function clear(el: Element): void {
+  while (el.firstChild) el.removeChild(el.firstChild);
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const RING = "M704 352A352 352 0 1 0 352 704L352 584A232 232 0 1 1 584 352Z";
+const TAIL = "M784 432A352 352 0 0 1 432 784L432 664A232 232 0 0 0 664 432Z";
+
+/** The QSHIFT mark as inline SVG; colours come from CSS classes .ring / .tail. */
+export function mark(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 784 784");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  for (const [cls, d] of [["ring", RING], ["tail", TAIL]] as const) {
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("class", cls);
+    p.setAttribute("d", d);
+    svg.append(p);
+  }
+  return svg;
+}
+
+const CHIP_CLASS: Record<Label, string> = {
+  "classical-authorization-observed": "classical",
+  "recovery-registered": "pq",
+  "pq-authorization-verified": "pq",
+  unknown: "unknown",
+  "not-applicable": "na",
+  "mixed-dependencies": "mixed",
+};
+
+export function labelChip(label: Label): HTMLElement {
+  return h("span", { class: `chip ${CHIP_CLASS[label]}` }, mark(), LABEL_TEXT[label]);
+}
+
+export function severity(s: Severity): HTMLElement {
+  const text = { high: "High", attention: "Attention", notice: "Notice", info: "Info" }[s];
+  return h("span", { class: `sev ${s}` }, text);
+}
+
+export function short(address: string): string {
+  return address.length > 14 ? `${address.slice(0, 5)}…${address.slice(-5)}` : address;
+}
+
+/** An address rendered in mono with its full value available to assistive tech and on hover. */
+export function addr(address: string | null, opts: { link?: string; full?: boolean } = {}): HTMLElement {
+  if (address === null) return h("span", { class: "muted" }, "none");
+  const text = opts.full ? address : short(address);
+  const cls = opts.full ? "mono" : "mono nowrap";
+  return opts.link
+    ? h("a", { class: cls, href: opts.link, title: address, "aria-label": address }, text)
+    : h("span", { class: cls, title: address, "aria-label": address }, text);
+}
+
+export function copyButton(value: string, label = "Copy"): HTMLElement {
+  const b = h("button", { class: "quiet", type: "button" }, label);
+  b.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      b.textContent = "Copied";
+    } catch {
+      b.textContent = "Copy failed";
+    }
+    setTimeout(() => (b.textContent = label), 1500);
+  });
+  return b;
+}
+
+export function table(head: (string | { text: string; num?: boolean })[], rows: HTMLTableRowElement[], caption: string, empty: string): HTMLElement {
+  if (rows.length === 0) return h("div", { class: "tablewrap" }, h("p", { class: "empty" }, empty));
+  return h(
+    "div",
+    { class: "tablewrap" },
+    h(
+      "table",
+      {},
+      h("caption", { class: "sr" }, caption),
+      h("thead", {}, h("tr", {}, head.map((c) => (typeof c === "string" ? h("th", { scope: "col" }, c) : h("th", { scope: "col", class: c.num ? "num" : "" }, c.text))))),
+      h("tbody", {}, rows),
+    ),
+  );
+}
+
+export function downloadJson(name: string, value: unknown): void {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2) + "\n"], { type: "application/json" }));
+  const a = h("a", { download: name });
+  a.setAttribute("href", url);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Formats a u64 base-unit string with decimals, without floating point. */
+export function units(raw: string, decimals: number): string {
+  if (!/^[0-9]+$/.test(raw)) return raw;
+  const padded = raw.padStart(decimals + 1, "0");
+  const whole = padded.slice(0, padded.length - decimals).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const frac = decimals ? padded.slice(-decimals).replace(/0+$/, "") : "";
+  return frac ? `${whole}.${frac}` : whole;
+}
+
+// --- API -------------------------------------------------------------------------
+
+export class ApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+  constructor(code: string, message: string, status: number) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, body === undefined ? { headers: { accept: "application/json" } } : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new ApiError("unavailable", "Could not reach the QSHIFT server. Check your connection and retry.", 0);
+  }
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    /* handled below */
+  }
+  if (!res.ok) {
+    const err = (json as { error?: { code?: string; message?: string } } | null)?.error;
+    throw new ApiError(err?.code ?? "unavailable", err?.message ?? `The server returned HTTP ${res.status}.`, res.status);
+  }
+  return json as T;
+}
+
+const ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+export function looksLikeAddress(text: string): boolean {
+  return ADDRESS_RE.test(text);
+}
+
+export function errorBox(e: unknown, retry?: () => void): HTMLElement {
+  const known = e instanceof ApiError;
+  const title =
+    known && e.code === "rate-limited" ? "Too many requests" :
+    known && e.code === "unavailable" ? "The data source is unavailable" :
+    known && e.code === "invalid-input" ? "That input was not accepted" :
+    known && e.code === "unsupported" ? "Not available yet" :
+    known && e.code === "not-found" ? "Not found" : "Something went wrong";
+  return h(
+    "div",
+    { class: "callout bad", role: "alert" },
+    h("p", {}, h("strong", {}, title + ". "), known ? e.message : "An unexpected error occurred in the page."),
+    retry ? h("p", {}, h("button", { type: "button", onclick: retry }, "Retry")) : null,
+  );
+}
