@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Link workspace (no install scripts are run)
+        run: node scripts/link-workspace.mjs
+      - name: Tests
+        run: node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"
+      - name: Secret scan
+        run: node scripts/secret-scan.ts
+      - name: Typecheck
+        run: npx --yes -p typescript@5.9.3 -p @types/node@22 tsc -p tsconfig.json --noEmit
