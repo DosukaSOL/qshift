@@ -29,18 +29,36 @@ const endpoint = process.env.QSHIFT_RPC_URL || DEFAULT_ENDPOINTS[cluster]!;
 const adapter = new JsonRpcAdapter({ cluster, endpoint, timeoutMs: 20_000 });
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
+// Methods that public endpoints often refuse are tried on each known endpoint in turn,
+// with one pause-and-retry when rate limited.
+const ENDPOINTS = [...new Set([endpoint, "https://api.mainnet-beta.solana.com"])];
 let nextId = 1;
-async function rpc(method: string, params: unknown[]): Promise<unknown> {
-  const res = await fetch(endpoint, {
+async function rpcAt(url: string, method: string, params: unknown[]): Promise<unknown> {
+  const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }),
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new QshiftError("unavailable", `HTTP ${res.status}`);
+  if (!res.ok) throw new QshiftError(res.status === 429 ? "rate-limited" : "unavailable", `HTTP ${res.status}`);
   const json = (await res.json()) as { result?: unknown; error?: { code: number } };
   if (json.error) throw new QshiftError("unavailable", `RPC error ${json.error.code}`);
   return json.result;
+}
+async function rpc(method: string, params: unknown[]): Promise<unknown> {
+  let last: unknown = null;
+  for (const url of ENDPOINTS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await rpcAt(url, method, params);
+      } catch (e) {
+        last = e;
+        if (!(e instanceof QshiftError && e.code === "rate-limited")) break;
+        await new Promise((r) => setTimeout(r, 4000));
+      }
+    }
+  }
+  throw last;
 }
 
 type NodeParsed = { type: string; info: Record<string, unknown> } | null;

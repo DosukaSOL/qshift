@@ -134,6 +134,11 @@ for (const c of CASES) {
     console.log(`${status.padEnd(11)} ${c.cluster.padEnd(12)} ${c.name}`);
     console.log(`            kind=${m.report.targetDescription}; label=${m.report.summary.label}; accounts=${m.report.coverage.nodesFetched}; coverage=${m.report.coverage.complete ? "complete" : "incomplete"}; slots=${m.bundle.slotMin}-${m.bundle.slotMax}`);
     console.log(`            rules=${[...new Set(m.report.findings.map((f) => f.ruleId))].sort().join(",")}`);
+    if (!m.report.coverage.complete) {
+      const reasons = new Map<string, number>();
+      for (const u of m.bundle.unfetched) reasons.set(u.reason, (reasons.get(u.reason) ?? 0) + 1);
+      console.log(`            incomplete because: not read=${[...reasons].map(([r, n]) => `${r}×${n}`).join(",") || "0"}; truncated=${m.report.coverage.truncatedAccounts.length}; no parser for=${m.report.coverage.unsupportedParsers.length}; provider failures=${m.report.coverage.providerFailures.length}`);
+    }
     for (const p of problems) console.log(`            PROBLEM: ${p}`);
     for (const f of m.report.coverage.providerFailures) console.log(`            provider failure: ${f.method} ${f.errorCode}`);
   } catch (e) {
