@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CLUSTERS, LABEL_TEXT, type ClusterId, type EvidenceManifest } from "@qshift/schemas";
-import { MAX_MANIFEST_BYTES, QshiftError, RULES, RULESET_VERSION, assertAddress, compareLive, isQshiftError, scan, validateManifest, verifyManifest } from "@qshift/core";
+import { MAX_MANIFEST_BYTES, PERMISSION_TEXT, QshiftError, RULES, RULESET_VERSION, assertAddress, compareLive, controlPaths, evaluateScenario, isQshiftError, parseScenario, scan, validateManifest, verifyManifest, type Constraint } from "@qshift/core";
 import { CAPABILITY_MANIFEST_VERSION, SOURCES, allCapabilities, getCapability } from "@qshift/protocol-adapters";
 import { DEFAULT_ENDPOINTS, JsonRpcAdapter } from "@qshift/solana-adapters";
 import { validateLaunchConfig } from "@qshift/tx-planner";
@@ -18,6 +18,8 @@ Independent. Not affiliated with the Solana Foundation.
 Usage:
   qshift scan <address> [--cluster mainnet-beta|devnet|testnet] [--rpc <https-url>] [--json] [--out <file>]
   qshift verify <manifest.json> [--live] [--rpc <https-url>] [--json]
+  qshift paths <manifest.json> [--json]                       who controls what in a saved report (offline)
+  qshift whatif <manifest.json> --quantum | --stolen <addr,addr> | --revoke <path-id> [--json]   simulated, offline
   qshift capabilities [--json]
   qshift rules [--json]
   qshift launch-check <config.json> [--json]
@@ -31,8 +33,8 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const VALUE_FLAGS = new Set(["cluster", "rpc", "out"]);
-const BOOL_FLAGS = new Set(["json", "live", "help"]);
+const VALUE_FLAGS = new Set(["cluster", "rpc", "out", "stolen", "revoke"]);
+const BOOL_FLAGS = new Set(["json", "live", "help", "quantum"]);
 
 export function parseArgs(argv: string[]): Args {
   const positional: string[] = [];
@@ -123,6 +125,48 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
         const target = assertAddress(rest[0], "address");
         const cluster = clusterOf(args);
         emit(args, await scan(adapter(args, cluster, io.env), getCapability(cluster), { cluster, target, now }), io.out);
+        return 0;
+      }
+      case "paths":
+      case "whatif": {
+        // Offline: works on a saved report only. The report must verify before anything is derived from it.
+        if (!rest[0]) throw new QshiftError("invalid-input", `${command} needs a manifest file`);
+        const text = readFileSync(rest[0], "utf8");
+        if (text.length > MAX_MANIFEST_BYTES) throw new QshiftError("too-large", "manifest file is too large");
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          throw new QshiftError("malformed", "manifest file is not valid JSON");
+        }
+        const check = await verifyManifest(parsed, { now, knownCapabilities: allCapabilities() });
+        if (check.outcome !== "reproduced") throw new QshiftError("malformed", `the report could not be verified (${check.outcome}); nothing is derived from it`);
+        const manifest = validateManifest(parsed);
+        const describe = (c: Constraint) => (c.kind === "single-signer" ? "one key" : c.kind === "threshold" ? `${c.m}-of-${c.n} multisig` : c.kind === "program" ? "a program (not analysed)" : "not resolved");
+        if (command === "paths") {
+          const paths = controlPaths(manifest);
+          if (json) io.out(JSON.stringify({ target: manifest.report.target, cluster: manifest.report.cluster, paths }, null, 2));
+          else {
+            io.out(`Who controls what in ${manifest.report.target} (${manifest.report.cluster}), ${paths.length} power(s):`);
+            for (const p of paths) io.out(`  ${p.role} on ${p.asset}: ${p.controller} (${describe(p.constraint)}) can ${PERMISSION_TEXT[p.permission]}\n    id ${p.id}`);
+          }
+          return 0;
+        }
+        const stolen = args.flags.get("stolen");
+        const revoke = args.flags.get("revoke");
+        const scenario = parseScenario(
+          args.flags.has("quantum") ? { kind: "classical-signatures-broken" }
+            : typeof stolen === "string" ? { kind: "signers-compromised", signers: stolen.split(",") }
+            : typeof revoke === "string" ? { kind: "role-revoked", pathId: revoke }
+            : null,
+        );
+        const result = evaluateScenario(manifest, scenario);
+        if (json) io.out(JSON.stringify(result, null, 2));
+        else {
+          io.out("SIMULATED — a what-if on a saved report. Not an observation. Nothing was read or sent.");
+          for (const x of result.paths) io.out(`  ${x.attackerCanExercise.toUpperCase().padEnd(8)} ${x.path.role} on ${x.path.asset} — ${x.reason}`);
+          for (const n of result.notes) io.out(`  note: ${n}`);
+        }
         return 0;
       }
       case "verify": {

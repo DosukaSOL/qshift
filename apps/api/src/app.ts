@@ -17,8 +17,12 @@ import {
   RULES,
   RULESET_VERSION,
   assertAddress,
+  blastRadius,
   compareLive,
+  evaluateScenario,
   isQshiftError,
+  observeControl,
+  parseScenario,
   scan,
   validateManifest,
   verifyManifest,
@@ -81,6 +85,9 @@ class Lru<V> {
       this.map.set(key, v);
     }
     return v;
+  }
+  values(): V[] {
+    return [...this.map.values()];
   }
   set(key: string, value: V): void {
     this.map.delete(key);
@@ -282,6 +289,49 @@ export function createApp(config: AppConfig) {
       const allowed = ["seed-phrase", "imported-without-seed", "hardware", "custodial", "unsure"] as const;
       if (origin !== undefined && !allowed.includes(origin as never)) throw new QshiftError("invalid-input", `statedKeyOrigin must be one of: ${allowed.join(", ")}`);
       return { status: 200, body: buildMigrationPlan(manifest, getCapability(manifest.bundle.cluster), { statedKeyOrigin: origin as (typeof allowed)[number] | undefined }) };
+    }
+
+    // Compare: the same scan for 2 to 5 addresses, reduced to who controls what. No ranking.
+    if (method === "POST" && path === "/v1/compare") {
+      const body = obj(await readBody(req, 16 * 1024));
+      const cluster = clusterOf(body.cluster);
+      if (!Array.isArray(body.addresses) || body.addresses.length < 2 || body.addresses.length > 5) throw new QshiftError("invalid-input", "addresses must list 2 to 5 addresses");
+      const addresses = [...new Set(body.addresses.map((x: unknown) => assertAddress(x, "address")))];
+      const columns = [];
+      for (const address of addresses) {
+        try {
+          const { manifest } = await scanCached(cluster, address, req);
+          const o = observeControl(manifest);
+          columns.push({ address, reportId: manifest.digest.value, kind: manifest.report.targetKind, description: manifest.report.targetDescription, coverageComplete: o.coverageComplete, observedAt: o.observedAt, slotMax: o.slotMax, paths: o.paths });
+        } catch (e) {
+          // One unreadable address must not hide the others, and is never reported as "no powers".
+          if (!isQshiftError(e)) throw e;
+          columns.push({ address, error: { code: e.code, message: e.message } });
+        }
+      }
+      return { status: 200, body: { cluster, ruleset: RULESET_VERSION, note: "Who controls each address, from the same rules. Not a ranking or a score. A column with an error was not read.", columns } };
+    }
+
+    // Lab: a hypothetical applied to a report. Simulated; nothing is read from or sent to the chain.
+    if (method === "POST" && path === "/v1/scenarios/evaluate") {
+      const body = obj(await readBody(req, MAX_MANIFEST_BYTES));
+      let manifest: EvidenceManifest;
+      if (typeof body.reportId === "string") {
+        const found = /^[0-9a-f]{64}$/.test(body.reportId) ? reports.get(body.reportId) : undefined;
+        if (!found) throw new QshiftError("not-found", "Unknown report ID. Scan the address first, or send the manifest itself.");
+        manifest = found;
+      } else {
+        const check = await verifyManifest(body.manifest, { now: config.now, knownCapabilities: allCapabilities() });
+        if (check.outcome !== "reproduced") throw new QshiftError("malformed", `The supplied manifest could not be verified (${check.outcome}); refusing to simulate on it.`);
+        manifest = validateManifest(body.manifest);
+      }
+      return { status: 200, body: evaluateScenario(manifest, parseScenario(body.scenario)) };
+    }
+
+    // Blast radius over the reports this server currently holds. Never a network-wide answer.
+    if (method === "GET" && seg.length === 4 && seg[1] === "authorities" && seg[3] === "exposure") {
+      const address = assertAddress(decodeURIComponent(seg[2]!), "address");
+      return { status: 200, body: blastRadius(reports.values(), address, clusterOf(q.get("cluster"))) };
     }
 
     if (method === "POST" && path === "/v1/launch/validate") {

@@ -64,7 +64,7 @@ QSHIFT answers those with reproducible evidence. It does not sell a score, a tok
 | **Pulse** | Capability manifest per cluster with cited sources; milestone timeline; registry metrics shown as *not available* (never as zero) | Implemented; indexing waits for the registry |
 | **Migrate** | Read-only plan: authority matrix, preparation steps, optional hygiene, post-quantum steps blocked on protocol capability | Planner implemented and tested; **no transactions, by design** |
 | **Launch** | Token configuration validator and plain-language dry run with explicit acknowledgement of irreversible steps | Validator implemented and tested; builds nothing |
-| **API / SDK / CLI** | 17 routes with an OpenAPI 3.1 contract, a typed client, and a zero-dependency CLI | Implemented and tested locally |
+| **API / SDK / CLI** | 20 routes with an OpenAPI 3.1 contract, a typed client, and a zero-dependency CLI | Implemented and tested locally |
 | **Wallet** | Watch-only inventory view; signer-mode gate that refuses every signing mode | Watch-only only; **no signing wallet exists** |
 | **Website** | The whole interface as a static site on GitHub Pages: the engine runs in the browser, with a plain-language guide and examples | Live; checked end to end in a real browser on every deploy |
 
@@ -109,7 +109,7 @@ Use your own provider with `--rpc https://…` or `QSHIFT_RPC_URL`. The endpoint
 ### Checks
 
 ```bash
-node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"   # 75 tests
+node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"   # 83 tests
 npx tsc -p tsconfig.json --noEmit                                 # strict typecheck (after pnpm install)
 node scripts/secret-scan.ts                                       # credential tripwire
 node scripts/live-smoke.ts                                        # read-only check against mainnet-beta and devnet

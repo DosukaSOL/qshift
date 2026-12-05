@@ -68,3 +68,26 @@ test("launch-check validates a config file", async () => {
   writeFileSync(file, JSON.stringify({ decimals: 99 }));
   assert.equal((await cli("launch-check", file)).code, 2);
 });
+
+test("paths and whatif work offline on a saved report, mark results simulated, and refuse a tampered report", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "qshift-cli-"));
+  const file = join(dir, "report.json");
+  assert.equal((await cli("fixture", "3", "--out", file)).code, 0);
+  const paths = await cli("paths", file, "--json");
+  assert.equal(paths.code, 0);
+  const list = JSON.parse(paths.out).paths as { id: string; permission: string; controller: string; constraint: { kind: string } }[];
+  assert.ok(list.some((p) => p.permission === "can-transfer-any-holder"));
+  const quantum = await cli("whatif", file, "--quantum");
+  assert.equal(quantum.code, 0);
+  assert.match(quantum.out, /^SIMULATED/);
+  const single = list.find((p) => p.constraint.kind === "single-signer");
+  if (single) assert.match((await cli("whatif", file, "--stolen", single.controller)).out, /YES/);
+  assert.match((await cli("whatif", file, "--revoke", list[0]!.id)).out, /REMOVED/);
+  assert.notEqual((await cli("whatif", file)).code, 0, "a scenario is required");
+  assert.notEqual((await cli("whatif", file, "--stolen", "not-an-address")).code, 0);
+  const tampered = JSON.parse(readFileSync(file, "utf8"));
+  tampered.report.findings.pop();
+  const bad = join(dir, "bad.json");
+  writeFileSync(bad, JSON.stringify(tampered));
+  assert.notEqual((await cli("paths", bad)).code, 0, "nothing is derived from a report that does not verify");
+});

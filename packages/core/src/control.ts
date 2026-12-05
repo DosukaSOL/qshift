@@ -17,6 +17,7 @@
  */
 import type { ClusterId, DependencyEdge, EdgeType, EvidenceManifest, ParsedAccount } from "@qshift/schemas";
 import { parseAccount } from "./parsers.ts";
+import { QshiftError, isValidAddress } from "./primitives.ts";
 
 export type Permission =
   | "can-mint"
@@ -361,4 +362,27 @@ export function diffControl(before: ControlObservation, after: ControlObservatio
   if (before.slotMax !== null && after.slotMax !== null && after.slotMax < before.slotMax) caveats.push("The newer read is from an earlier slot than the saved one (a different or lagging data provider).");
   caveats.push("Only who holds each power is compared. Balances, supply and trading are not.");
   return { comparable: true, reason: null, changes, caveats };
+}
+
+/** Validates an untrusted scenario (API or CLI input). Bounded; rejects anything else. */
+export function parseScenario(input: unknown): Scenario {
+  const bad = (why: string) => new QshiftError("invalid-input", `scenario: ${why}`);
+  if (typeof input !== "object" || input === null || Array.isArray(input)) throw bad("must be an object");
+  const o = input as Record<string, unknown>;
+  switch (o.kind) {
+    case "classical-signatures-broken":
+      return { kind: "classical-signatures-broken" };
+    case "signers-compromised": {
+      if (!Array.isArray(o.signers) || o.signers.length < 1 || o.signers.length > 32 || !o.signers.every(isValidAddress)) throw bad("signers must be 1 to 32 addresses");
+      return { kind: "signers-compromised", signers: [...new Set(o.signers as string[])] };
+    }
+    case "role-revoked":
+      if (typeof o.pathId !== "string" || o.pathId.length < 1 || o.pathId.length > 300) throw bad("pathId must be a control path id");
+      return { kind: "role-revoked", pathId: o.pathId };
+    case "threshold-changed":
+      if (!isValidAddress(o.multisig) || typeof o.m !== "number" || !Number.isInteger(o.m) || o.m < 1 || o.m > 11) throw bad("multisig must be an address and m an integer from 1 to 11");
+      return { kind: "threshold-changed", multisig: o.multisig, m: o.m };
+    default:
+      throw bad("kind must be one of classical-signatures-broken, signers-compromised, role-revoked, threshold-changed");
+  }
 }
