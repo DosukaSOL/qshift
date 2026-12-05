@@ -285,3 +285,80 @@ export function evaluateScenario(manifest: EvidenceManifest, scenario: Scenario)
     ],
   };
 }
+
+// --- Watch: comparing two observations -------------------------------------------------
+
+/** The part of a control path worth keeping between visits. Small, and free of evidence bytes. */
+export interface ControlSummary {
+  id: string;
+  asset: string;
+  permission: Permission;
+  role: string;
+  controller: string;
+  constraint: Constraint;
+}
+
+export interface ControlObservation {
+  cluster: ClusterId;
+  target: string;
+  observedAt: string;
+  slotMax: number | null;
+  coverageComplete: boolean;
+  paths: ControlSummary[];
+}
+
+export function observeControl(manifest: EvidenceManifest): ControlObservation {
+  return {
+    cluster: manifest.report.cluster,
+    target: manifest.report.target,
+    observedAt: manifest.createdAt,
+    slotMax: manifest.bundle.slotMax,
+    coverageComplete: manifest.report.coverage.complete,
+    paths: controlPaths(manifest).map(({ id, asset, permission, role, controller, constraint }) => ({ id, asset, permission, role, controller, constraint })),
+  };
+}
+
+export interface ControlChange {
+  kind: "added" | "removed" | "changed";
+  id: string;
+  role: string;
+  asset: string;
+  permission: Permission;
+  before: { controller: string; constraint: Constraint } | null;
+  after: { controller: string; constraint: Constraint } | null;
+}
+
+export interface ControlDiff {
+  comparable: boolean;
+  /** Why the two observations cannot be compared, when they cannot. */
+  reason: string | null;
+  changes: ControlChange[];
+  /** Things that limit what this comparison can see. */
+  caveats: string[];
+}
+
+/**
+ * Differences in who controls what between two observations of the same address.
+ * A failed read is not an observation and must never be passed here as "after":
+ * missing data is not a revocation.
+ */
+export function diffControl(before: ControlObservation, after: ControlObservation): ControlDiff {
+  if (before.cluster !== after.cluster || before.target !== after.target) return { comparable: false, reason: "the two observations are of different addresses or networks", changes: [], caveats: [] };
+  const same = (a: ControlSummary, b: ControlSummary) => a.controller === b.controller && JSON.stringify(a.constraint) === JSON.stringify(b.constraint);
+  const prev = new Map(before.paths.map((p) => [p.id, p]));
+  const next = new Map(after.paths.map((p) => [p.id, p]));
+  const changes: ControlChange[] = [];
+  const pick = (p: ControlSummary) => ({ controller: p.controller, constraint: p.constraint });
+  for (const [id, p] of next) {
+    const old = prev.get(id);
+    if (!old) changes.push({ kind: "added", id, role: p.role, asset: p.asset, permission: p.permission, before: null, after: pick(p) });
+    else if (!same(old, p)) changes.push({ kind: "changed", id, role: p.role, asset: p.asset, permission: p.permission, before: pick(old), after: pick(p) });
+  }
+  for (const [id, p] of prev) if (!next.has(id)) changes.push({ kind: "removed", id, role: p.role, asset: p.asset, permission: p.permission, before: pick(p), after: null });
+  changes.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const caveats: string[] = [];
+  if (!before.coverageComplete || !after.coverageComplete) caveats.push("One of the two reads was incomplete. A power that appears or disappears may only have moved in or out of what could be read.");
+  if (before.slotMax !== null && after.slotMax !== null && after.slotMax < before.slotMax) caveats.push("The newer read is from an earlier slot than the saved one (a different or lagging data provider).");
+  caveats.push("Only who holds each power is compared. Balances, supply and trading are not.");
+  return { comparable: true, reason: null, changes, caveats };
+}

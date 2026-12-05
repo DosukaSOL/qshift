@@ -4,7 +4,7 @@
  * tab, and cannot sign or send anything.
  */
 import type { ClusterId, EvidenceManifest } from "@qshift/schemas";
-import { PERMISSION_TEXT, blastRadius, controlPaths, evaluateScenario, type Constraint, type ControlPath, type Scenario } from "@qshift/core";
+import { PERMISSION_TEXT, blastRadius, controlPaths, diffControl, evaluateScenario, observeControl, type Constraint, type ControlChange, type ControlObservation, type ControlPath, type Scenario } from "@qshift/core";
 import { api, clear, errorBox, h, looksLikeAddress, short, statusIcon, table } from "./dom.ts";
 import { plainSummary, type Tone } from "./plain.ts";
 import type { Ctx } from "./views.ts";
@@ -19,8 +19,8 @@ export function noteReport(m: EvidenceManifest): void {
 }
 const corpusFor = (cluster: ClusterId): EvidenceManifest[] => [...corpus.values()].filter((m) => m.report.cluster === cluster);
 
-async function scanInto(cluster: ClusterId, address: string): Promise<EvidenceManifest> {
-  const res = await api<ScanResponse>("/v1/scans", { cluster, address });
+async function scanInto(cluster: ClusterId, address: string, refresh = false): Promise<EvidenceManifest> {
+  const res = await api<ScanResponse>("/v1/scans", { cluster, address, ...(refresh ? { refresh: true } : {}) });
   noteReport(res.manifest);
   return res.manifest;
 }
@@ -246,4 +246,143 @@ export function labView(ctx: Ctx, cluster: ClusterId | null, address: string | n
     scanInto(net, address).then((m) => body.isConnected && show(m), (e) => { clear(body); body.append(errorBox(e)); });
   }
   return page("Lab", "Ask “what if?” about the keys behind a token or program: a stolen key, a multisig that changes, or the day ordinary signatures can be broken. Answers are simulations, kept apart from what was actually observed.", form, body);
+}
+
+// --- Watch (this browser only) ----------------------------------------------------------
+
+interface WatchItem {
+  cluster: ClusterId;
+  address: string;
+  label: string;
+  addedAt: string;
+  /** Last successful read. A failed read never replaces it. */
+  baseline: ControlObservation | null;
+  /** The most recent set of changes found, kept until the next change. */
+  lastChange: { foundAt: string; since: string; changes: ControlChange[] } | null;
+}
+const WATCH_KEY = "qshift.watch.v1";
+const WATCH_MAX = 25;
+let memoryWatch: WatchItem[] | null = null;
+
+function loadWatch(): { items: WatchItem[]; persistent: boolean } {
+  if (memoryWatch) return { items: memoryWatch, persistent: false };
+  try {
+    const raw = localStorage.getItem(WATCH_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    const items = Array.isArray(parsed) ? (parsed as WatchItem[]).filter((i) => i && typeof i.address === "string" && looksLikeAddress(i.address) && typeof i.cluster === "string").slice(0, WATCH_MAX) : [];
+    return { items, persistent: true };
+  } catch {
+    memoryWatch = [];
+    return { items: memoryWatch, persistent: false };
+  }
+}
+function saveWatch(items: WatchItem[]): boolean {
+  try {
+    if (items.length === 0) localStorage.removeItem(WATCH_KEY);
+    else localStorage.setItem(WATCH_KEY, JSON.stringify(items));
+    return true;
+  } catch {
+    memoryWatch = items;
+    return false;
+  }
+}
+
+const who = (x: { controller: string; constraint: Constraint } | null): string => (x ? `${constraintText(x.constraint)} (${short(x.controller)})` : "nobody");
+const changeText = (c: ControlChange): string =>
+  c.kind === "added" ? `New power: ${who(c.after)} can now ${PERMISSION_TEXT[c.permission]}.`
+    : c.kind === "removed" ? `Removed: nobody can ${PERMISSION_TEXT[c.permission]} any more (was ${who(c.before)}).`
+    : `Changed hands: the power to ${PERMISSION_TEXT[c.permission]} moved from ${who(c.before)} to ${who(c.after)}.`;
+
+export function watchView(ctx: Ctx): HTMLElement {
+  const net = ctx.cluster;
+  const input = h("input", { type: "text", id: "watch-in", class: "addr", placeholder: "Token, program or wallet address", spellcheck: "false", autocomplete: "off" }) as HTMLInputElement;
+  const label = h("input", { type: "text", id: "watch-label", placeholder: "Your own note (optional)", maxlength: "40", autocomplete: "off" }) as HTMLInputElement;
+  const msg = h("p", { class: "hint", role: "status" });
+  const list = h("div", { style: "margin-top:20px" });
+  const results = new Map<string, { tone: Tone; word: string; detail: string }>();
+  const key = (i: WatchItem) => `${i.cluster}:${i.address}`;
+
+  const draw = () => {
+    const { items, persistent } = loadWatch();
+    clear(list);
+    if (items.length === 0) return void list.append(h("p", { class: "empty" }, "Nothing is being watched. Add an address above."));
+    list.append(
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" },
+        h("button", { type: "button", class: "primary", onclick: () => void checkAll() }, "Check all now"),
+        h("button", { type: "button", onclick: () => { saveWatch([]); memoryWatch = null; results.clear(); draw(); } }, "Delete the whole list")),
+      h("ul", { class: "notes" }, items.map((i) => {
+        const r = results.get(key(i));
+        const tone: Tone = r?.tone ?? (i.baseline ? "wait" : "unknown");
+        return h("li", { class: tone }, statusIcon(tone),
+          h("div", {},
+            h("strong", {}, r?.word ?? (i.baseline ? `Last checked ${new Date(i.baseline.observedAt).toLocaleString()}` : "Not checked yet")),
+            h("p", {}, h("span", { class: "mono" }, short(i.address)), ` · ${i.cluster}`, i.label ? ` · ${i.label}` : ""),
+            r?.detail ? h("p", {}, r.detail) : null,
+            i.lastChange ? h("div", { class: "small", style: "margin-top:6px" }, h("strong", {}, `Changes found ${new Date(i.lastChange.foundAt).toLocaleString()} (since ${new Date(i.lastChange.since).toLocaleString()}):`), h("ul", { class: "tight" }, i.lastChange.changes.map((c) => h("li", {}, changeText(c), " ", h("span", { class: "muted mono" }, short(c.asset)))))) : null),
+          h("div", { style: "display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end" },
+            h("a", { class: "btn", href: `/scan/${i.cluster}/${i.address}`, "data-link": true }, "Open"),
+            h("button", { type: "button", "aria-label": `Stop watching ${short(i.address)}`, onclick: () => { saveWatch(loadWatch().items.filter((x) => key(x) !== key(i))); results.delete(key(i)); draw(); } }, "Remove")));
+      })),
+      h("p", { class: "small muted" }, persistent ? "Saved in this browser only. Nothing is sent to QSHIFT." : "This browser doesn’t allow saving, so the list lasts until you close the tab."),
+    );
+  };
+
+  const checkAll = async () => {
+    const { items } = loadWatch();
+    for (const i of items) results.set(key(i), { tone: "wait", word: "Checking…", detail: "" });
+    draw();
+    let next = 0;
+    const worker = async () => {
+      for (;;) {
+        const i = items[next++];
+        if (!i) return;
+        try {
+          const m = await scanInto(i.cluster, i.address, true);
+          if (m.report.targetKind === "not-retrieved") throw new Error("not retrieved");
+          const now = observeControl(m);
+          if (!i.baseline) {
+            i.baseline = now;
+            results.set(key(i), { tone: "ok", word: "First check saved", detail: `${now.paths.length} power(s) recorded. Changes will show the next time you check.` });
+          } else {
+            const d = diffControl(i.baseline, now);
+            if (d.changes.length) {
+              i.lastChange = { foundAt: now.observedAt, since: i.baseline.observedAt, changes: d.changes };
+              results.set(key(i), { tone: "look", word: d.changes.length === 1 ? "1 change in who controls this" : `${d.changes.length} changes in who controls this`, detail: d.caveats[0] && !now.coverageComplete ? d.caveats[0] : "" });
+            } else results.set(key(i), { tone: "ok", word: "No change in who controls this", detail: `Compared with ${new Date(i.baseline.observedAt).toLocaleString()}.` });
+            i.baseline = now;
+          }
+        } catch {
+          // A failed read is not a change and never replaces the saved observation.
+          results.set(key(i), { tone: "unknown", word: "Couldn’t check", detail: "The data source didn’t answer. Nothing was compared; the saved observation is kept." });
+        }
+        saveWatch(items);
+        if (list.isConnected) draw();
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  };
+
+  const form = h("form", { class: "field", onsubmit: (e: Event) => {
+    e.preventDefault();
+    const address = input.value.trim();
+    const { items } = loadWatch();
+    if (!looksLikeAddress(address)) return void (msg.textContent = "Enter a Solana address, not a name or ticker.");
+    if (items.some((i) => i.address === address && i.cluster === net)) return void (msg.textContent = "That address is already on the list.");
+    if (items.length >= WATCH_MAX) return void (msg.textContent = `The list holds up to ${WATCH_MAX} addresses.`);
+    items.push({ cluster: net, address, label: label.value.trim().slice(0, 40), addedAt: new Date().toISOString(), baseline: null, lastChange: null });
+    saveWatch(items);
+    input.value = "";
+    label.value = "";
+    msg.textContent = "";
+    void checkAll();
+  } },
+    h("label", { for: "watch-in" }, `Address to watch on ${net}`),
+    h("div", { class: "search" }, input, h("button", { type: "submit", class: "primary" }, "Watch")),
+    h("label", { for: "watch-label", class: "sr" }, "Your own note"), h("div", { style: "margin-top:8px" }, label), msg);
+
+  draw();
+  if (loadWatch().items.length) void checkAll();
+  return page("Watch", "Keep a list of tokens, programs or wallets and see whether who controls them has changed since you last looked.",
+    h("p", { class: "callout", style: "margin-bottom:18px" }, h("strong", {}, "Checks happen only when you open this page. "), "There are no background alerts or notifications: those need a hosted service, which does not exist yet."),
+    form, list);
 }

@@ -54,6 +54,8 @@ let mint: string, wallet: string, mintText: RegExp, adminText: RegExp;
 // Second token, a multisig-held token and one of its signers: live = public mainnet mints, mock = fixtures.
 let mint2 = "So11111111111111111111111111111111111111112", mintMs = "", signer = "", multisigAuthority = "";
 let mock: ((body: { method: string; params: unknown[] }) => Promise<unknown>) | null = null;
+/** Mock mode only: change the fixture chain between two checks. */
+let mutate: ((what: "raise-threshold" | "outage" | "restore") => void) | null = null;
 if (live) {
   mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"; // USDC
   wallet = "";
@@ -63,7 +65,17 @@ if (live) {
   const fx = await import("@qshift/test-fixtures");
   const core = await import("@qshift/core");
   const world = await fx.demoWorld();
-  const adapter = new fx.FixtureRpcAdapter(world.accounts);
+  let adapter = new fx.FixtureRpcAdapter(world.accounts);
+  let down = false;
+  mutate = (what) => {
+    if (what === "outage") down = true;
+    else if (what === "restore") down = false;
+    else {
+      const changed = new Map(world.accounts);
+      changed.set(world.a.multisig!, fx.account(core.PROGRAM_IDS.splToken, fx.encodeMultisig(3, [world.a.signer1!, world.a.signer2!, world.a.signer3!])));
+      adapter = new fx.FixtureRpcAdapter(changed);
+    }
+  };
   mint = world.a.mintT22!;
   mint2 = world.a.mintRevoked!;
   mintMs = world.a.mintMultisig!;
@@ -76,6 +88,7 @@ if (live) {
   // Test harness only: synthetic accounts answered under the real mainnet genesis hash so the
   // site's chain-identity check passes. Nothing here is shipped in the website.
   mock = async ({ method, params }) => {
+    if (down) throw new Error("fixture provider is down");
     const opts = { commitment: "finalized" as const, maxBytes: 8192, limit: 200 };
     if (method === "getGenesisHash") return core.GENESIS_HASHES["mainnet-beta"];
     if (method === "getMultipleAccounts") {
@@ -267,6 +280,27 @@ try {
     await d.page.goto(`${base}#/advanced`, { waitUntil: "domcontentloaded" });
     await d.page.waitForSelector("section.block");
     await d.page.screenshot({ path: join(shots, "tools.png"), fullPage: true });
+    // Watch: first check is saved; a later change in who controls the token is reported; an outage is not a change.
+    await d.page.goto(`${base}#/watch`, { waitUntil: "domcontentloaded" });
+    check(/no background alerts/i.test(await text(d.page)), "watch says plainly that there are no background alerts");
+    await d.page.fill("#watch-in", mintMs);
+    await d.page.click('button:has-text("Watch")');
+    await d.page.waitForFunction(() => /First check saved/.test(document.body.innerText), undefined, { timeout: 60_000 }).catch(() => {});
+    check(/First check saved/.test(await text(d.page)), "watch saves a first observation");
+    mutate?.("raise-threshold");
+    await d.page.click('button:has-text("Check all now")');
+    await d.page.waitForFunction(() => /1 change in who controls this/.test(document.body.innerText), undefined, { timeout: 60_000 }).catch(() => {});
+    check(/Changed hands: the power to create new supply moved from 2-of-3 multisig/.test(await text(d.page)) && /to 3-of-3 multisig/.test(await text(d.page)), "watch reports the exact before and after when a multisig threshold changes");
+    mutate?.("outage");
+    await d.page.click('button:has-text("Check all now")');
+    await d.page.waitForFunction(() => /Couldn’t check/.test(document.body.innerText), undefined, { timeout: 90_000 }).catch(() => {});
+    check(/Couldn’t check/.test(await text(d.page)) && /Changes found/.test(await text(d.page)), "a data-source outage is shown as “couldn’t check”, never as a change, and the earlier finding is kept");
+    mutate?.("restore");
+    await d.page.reload({ waitUntil: "domcontentloaded" });
+    await d.page.waitForFunction(() => /No change in who controls this|1 change/.test(document.body.innerText), undefined, { timeout: 60_000 }).catch(() => {});
+    check((await d.page.locator("ul.notes > li").count()) === 1, "the watchlist survives a reload");
+    await d.page.click('button:has-text("Delete the whole list")');
+    check((await d.page.evaluate(() => localStorage.getItem("qshift.watch.v1"))) === null, "deleting the list removes it from the browser");
     void multisigAuthority;
   }
 

@@ -87,3 +87,36 @@ test("lab: threshold logic, classical-break scenario, revocation, and no mutatio
   assert.equal((await verifyManifest(m, { now, knownCapabilities: allCapabilities() })).outcome, "reproduced", "and still verifies");
   assert.deepEqual(evaluateScenario(m, { kind: "classical-signatures-broken" }), broken, "deterministic");
 });
+
+import { diffControl, observeControl } from "../src/index.ts";
+
+test("watch: a revoked authority, a new threshold and a new controller are each reported; a different address is not comparable", async () => {
+  const before = observeControl(await scanOf(a.mintMultisig!));
+  assert.equal(diffControl(before, before).changes.length, 0);
+
+  // Threshold raised from 2 to 3.
+  const raised = new Map(world.accounts);
+  raised.set(a.multisig!, account(PROGRAM_IDS.splToken, encodeMultisig(3, [a.signer1!, a.signer2!, a.signer3!])));
+  const d1 = diffControl(before, observeControl(await scanOf(a.mintMultisig!, raised)));
+  assert.deepEqual(d1.changes.map((c) => [c.kind, c.permission]), [["changed", "can-mint"]]);
+  assert.ok(d1.changes[0]!.before!.constraint.kind === "threshold" && d1.changes[0]!.before!.constraint.m === 2);
+  assert.ok(d1.changes[0]!.after!.constraint.kind === "threshold" && d1.changes[0]!.after!.constraint.m === 3);
+
+  // Authority revoked.
+  const revoked = new Map(world.accounts);
+  revoked.set(a.mintMultisig!, account(PROGRAM_IDS.splToken, encodeMint({ mintAuthority: null, freezeAuthority: null, supply: 1n, decimals: 8 })));
+  const d2 = diffControl(before, observeControl(await scanOf(a.mintMultisig!, revoked)));
+  assert.deepEqual(d2.changes.map((c) => [c.kind, c.permission, c.after]), [["removed", "can-mint", null]]);
+
+  // Handed to a single key.
+  const handed = new Map(world.accounts);
+  handed.set(a.mintMultisig!, account(PROGRAM_IDS.splToken, encodeMint({ mintAuthority: a.team!, freezeAuthority: a.team!, supply: 1n, decimals: 8 })));
+  const d3 = diffControl(before, observeControl(await scanOf(a.mintMultisig!, handed)));
+  assert.deepEqual(d3.changes.map((c) => c.kind).sort(), ["added", "changed"]);
+  assert.equal(d3.changes.find((c) => c.kind === "changed")!.after!.constraint.kind, "single-signer");
+
+  const other = diffControl(before, observeControl(await scanOf(a.mintActive!)));
+  assert.equal(other.comparable, false);
+  assert.equal(other.changes.length, 0);
+  assert.ok(d1.caveats.some((c) => /Balances, supply and trading are not/.test(c)));
+});

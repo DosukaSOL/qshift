@@ -99,7 +99,7 @@ export function advancedView(ctx: Ctx): HTMLElement {
     ]],
     ["Protection", "Keep an eye on what you hold.", [
       ["/wallet", "Portfolio (watch-only)", "See what an address holds and check each token, with no keys and no signing."],
-      [null, "Watch", "Alerts when a token’s controls change.", "Not built yet: needs a hosted service"],
+      ["/watch", "Watch", "A list kept in this browser. See whether who controls a token has changed since you last looked. No background alerts."],
       [null, "Guard", "Read a transaction before you sign it.", "Not built yet"],
     ]],
     ["Transition", "Prepare for Solana’s quantum-proof upgrade.", [

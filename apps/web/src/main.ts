@@ -6,7 +6,7 @@
 import { CLUSTERS, type ClusterId } from "@qshift/schemas";
 import { api, clear, currentPath, errorBox, h, looksLikeAddress, mark, site } from "./dom.ts";
 import { REPO_URL, advancedView, dataSourceView, learnView } from "./info.ts";
-import { blastView, compareView, labView } from "./tools.ts";
+import { blastView, compareView, labView, watchView } from "./tools.ts";
 import { developersView, homeView, launchView, migrateView, pulseView, reportView, scanLanding, verifyView, walletLanding, type Capabilities, type Ctx } from "./views.ts";
 
 const main = document.getElementById("main")!;
@@ -35,7 +35,7 @@ function applyTheme(theme: string | null): void {
 applyTheme(stored("qshift.theme"));
 
 const MODULES: [string, string][] = [["/scan", "Check"], ["/learn", "Learn"], ["/pulse", "Timeline"], ["/advanced", "Advanced"]];
-const ADVANCED = new Set(["migrate", "verify", "launch", "developers", "data-source", "advanced", "compare", "blast", "lab"]);
+const ADVANCED = new Set(["migrate", "verify", "launch", "developers", "data-source", "advanced", "compare", "blast", "lab", "watch"]);
 const CHECK = new Set(["scan", "wallet"]);
 
 function isCluster(v: string | undefined): v is ClusterId {
@@ -195,6 +195,10 @@ async function start(): Promise<void> {
       case "lab":
         view = labView(ctx, cluster, address);
         title = "Lab — QSHIFT";
+        break;
+      case "watch":
+        view = watchView(ctx);
+        title = "Watch — QSHIFT";
         break;
       case "data-source":
         view = dataSourceView(ctx);
