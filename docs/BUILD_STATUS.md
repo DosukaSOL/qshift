@@ -4,6 +4,10 @@
 
 This is the completion report for the first build. It is written to be checked, not to impress. "Tested" means a test in this repository exercises it and passed on the date above. Live coverage is limited to the six-account smoke test described below, and nothing has had an independent security review.
 
+## Third iteration (handoff V3 expansion), same day
+
+Status of every V3 requirement is in [`EXPANSION_STATUS.md`](EXPANSION_STATUS.md). Added and tested: control-path model, Compare, Blast Radius, Lab and a browser-local Watch; API routes and CLI commands for them; committed lockfile, pinned actions, SBOM and audit in CI. Suite: 83 tests. Not started: hosted persistence and background monitoring, protocol decoders beyond naming, Trace, Project, Guard, Sentinel.
+
 ## Second iteration (audit remediation), same day
 
 The first build was audited against commit `d4e5b03`. The findings, their reproduction on that commit, the fixes and what remains are in [`AUDIT_REMEDIATION.md`](../AUDIT_REMEDIATION.md). In short:

@@ -2,6 +2,19 @@
 
 All notable changes are recorded here. Versions follow semantic versioning; the ruleset and the capability manifest are versioned separately.
 
+## Unreleased — handoff V3 expansion (2026-12-05)
+
+See `docs/EXPANSION_STATUS.md`. Report format and engine version are unchanged (0.2.1).
+
+### Added
+- Control paths: who can exercise which power, under which constraint (`controlPaths`).
+- Compare (2–5 tokens), Blast Radius (reverse lookup over the reports you made), Lab (what-if scenarios, simulated) and Watch (browser-local, checks when opened).
+- API: `POST /v1/compare`, `POST /v1/scenarios/evaluate`, `GET /v1/authorities/{address}/exposure`. CLI: `qshift paths`, `qshift whatif`.
+- Committed `package-lock.json` (generated in CI), `npm ci` in CI, actions pinned by commit, SBOM and `npm audit`.
+
+### Changed
+- The Advanced page is now "Tools", grouped as Intelligence / Protection / Transition. Tools that do not exist are shown as not built.
+
 ## 0.2.1 — 2026-12-05
 
 Audit remediation and a plain-language interface. See `AUDIT_REMEDIATION.md`.

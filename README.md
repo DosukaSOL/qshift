@@ -219,6 +219,7 @@ infra/               PostgreSQL schema and local compose file
 
 ## Documentation
 
+- [`docs/EXPANSION_STATUS.md`](docs/EXPANSION_STATUS.md): what exists, what is partial and what is not started, requirement by requirement, with the mode each feature works in.
 - [`AUDIT_REMEDIATION.md`](AUDIT_REMEDIATION.md): every audit finding, how it was reproduced, what changed, and what is still open.
 
 | | |
