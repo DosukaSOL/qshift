@@ -142,8 +142,12 @@ async function largestAccounts(mint: string): Promise<string[]> {
   return res.value.map((v) => v.address);
 }
 
+const seenTokenAccounts = new Set<string>();
 async function diffTokenAccount(address: string): Promise<string | null> {
+  if (seenTokenAccounts.has(address)) return null; // already compared before a retry
+  await pause(1200);
   const { mine, node, slotGap } = await both(address);
+  seenTokenAccounts.add(address);
   if (mine.kind !== "token-account" || node?.type !== "account") {
     mismatches++;
     console.log(`  MISMATCH kind for ${short(address)}: qshift=${mine.kind} node=${node?.type ?? "not decoded"}`);
@@ -161,13 +165,20 @@ async function diffTokenAccount(address: string): Promise<string | null> {
 }
 
 const unreachable = (e: unknown) => e instanceof QshiftError && (e.code === "unavailable" || e.code === "rate-limited");
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Public endpoints rate-limit shared CI runners, so a refused step is retried once after a pause. */
 async function step(label: string, run: () => Promise<void>): Promise<void> {
-  try {
-    await run();
-  } catch (e) {
-    if (!unreachable(e) && !(e instanceof Error && /fetch failed|timeout|aborted/i.test(e.message))) throw e;
-    skipped++;
-    console.log(`SKIPPED     ${label}: provider did not answer (${e instanceof Error ? e.message.replace(/https?:\/\/\S+/g, "<endpoint>") : "error"})`);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await pause(attempt === 0 ? 1500 : 25_000);
+      await run();
+      return;
+    } catch (e) {
+      if (!unreachable(e) && !(e instanceof Error && /fetch failed|timeout|aborted/i.test(e.message))) throw e;
+      if (attempt === 0) continue;
+      skipped++;
+      console.log(`SKIPPED     ${label}: provider did not answer (${e instanceof Error ? e.message.replace(/https?:\/\/\S+/g, "<endpoint>") : "error"})`);
+    }
   }
 }
 
@@ -221,6 +232,7 @@ if (tokenAccountsCompared === 0) {
 await step("portfolio scan", async () => {
   let best: { owner: string; holdings: number; coverage: boolean; outcome: string; unfetched: number; truncated: boolean } | null = null;
   for (const owner of [...new Set(owners)].slice(0, 4)) {
+    await pause(3000);
     const m = await scan(adapter, getCapability(cluster), { cluster, target: owner, now: () => new Date() });
     if (m.report.targetKind === "not-retrieved") continue;
     const v = await verifyManifest(JSON.parse(JSON.stringify(m)), { now: () => new Date(), knownCapabilities: allCapabilities() });
