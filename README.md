@@ -229,6 +229,7 @@ infra/               PostgreSQL schema and local compose file
 | [Activation checklist](docs/activation-checklist.md) | What must be true before any write path is enabled |
 | [Deployment](docs/deployment.md) | Configuration, hardening, rollback |
 | [Brand](brand/README.md) | Logo, colours, clear space, usage |
+| [Media](media/README.md) | Intro film source, launch thread and its graphics |
 
 ## Roadmap
 
