@@ -1,0 +1,6 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <g transform="translate(9 9)">
+    <path id="ring" fill="#6C4DF6" d="M803.546 693.546A360 360 0 1 0 693.546 803.546L605.546 715.546A240 240 0 1 1 715.546 605.546Z" />
+    <path id="tail" fill="#25D9A8" d="M642 726L726 642L866 782L782 866Z" />
+  </g>
+</svg>

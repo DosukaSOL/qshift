@@ -1,0 +1,4 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <path id="curve" d="M768 467C768 292 633 150 465 150C282 150 134 300 134 486C134 672 282 822 465 822" fill="none" stroke="#6C4DF6" stroke-width="72" stroke-linecap="butt" />
+  <path id="stepped-tail" d="M465 822H629V708H788L898 818" fill="none" stroke="#25D9A8" stroke-width="72" stroke-linecap="butt" stroke-linejoin="miter" />
+</svg>

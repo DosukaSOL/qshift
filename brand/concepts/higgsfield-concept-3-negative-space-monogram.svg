@@ -1,0 +1,7 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <g id="monogram" fill="#6C4DF6">
+    <path d="M279 105H734A190 190 0 0 1 924 295V780H844L742 686A291 291 0 1 0 669 759L765 855V929Q765 949 745 949H279A190 190 0 0 1 89 759V295A190 190 0 0 1 279 105Z" />
+    <circle cx="503" cy="520" r="183" />
+  </g>
+  <rect id="shifted-piece" x="790" y="812" width="143" height="143" fill="#25D9A8" />
+</svg>
