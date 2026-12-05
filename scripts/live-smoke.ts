@@ -82,8 +82,7 @@ const CASES: Case[] = [
     },
   },
   {
-    // Address taken from memory of public listings, hence informational until confirmed.
-    optional: true,
+    // Confirmed live on 5 Dec 2026: a Token-2022 mint with eight extensions, all decoded.
     name: "PayPal USD mint (Token-2022 with extensions)",
     cluster: "mainnet-beta",
     address: "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",

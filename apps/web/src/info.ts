@@ -10,6 +10,7 @@ export const REPO_URL = "https://github.com/DosukaSOL/qshift";
 /** Long-standing public mainnet accounts, each confirmed by the project's live smoke test. */
 export const EXAMPLES: { label: string; address: string }[] = [
   { label: "USDC (token)", address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" },
+  { label: "PayPal USD (Token-2022)", address: "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo" },
   { label: "Wrapped SOL (token)", address: "So11111111111111111111111111111111111111112" },
   { label: "Token-2022 (program)", address: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" },
 ];

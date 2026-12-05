@@ -39,12 +39,13 @@ Not run: lint (no linter installed), `pnpm audit` / dependency scan (no registry
 | mainnet-beta | Wrapped SOL mint | Mint, 9 decimals, no mint or freeze authority, metadata resolved | met |
 | mainnet-beta | SPL Token program | Upgradeable loader, upgrade authority removed | met |
 | mainnet-beta | Token-2022 program | Upgradeable loader, upgrade authority is an off-curve address (label: unknown) | met |
+| mainnet-beta | PayPal USD mint | Token-2022 mint; eight extensions decoded cleanly: MintCloseAuthority, PermanentDelegate, TransferFeeConfig, ConfidentialTransferMint, ConfidentialTransferFeeConfig, TransferHook, MetadataPointer, TokenMetadata | met (added after the first run) |
 | mainnet-beta | System Program | Native program | met |
 | devnet | SPL Token program | Upgradeable loader, upgrade authority removed | met |
 
 What this establishes: the genesis hashes for mainnet-beta and devnet are right, the RPC adapter works against a real provider, PDA derivation finds real metadata accounts, and the mint, multisig, metadata and loader decoders agree with public facts for these accounts.
 
-What it does not establish: Token-2022 mints with extensions, token accounts, wallet inventory and stake accounts have **not** been read live. Testnet has not been read. Six accounts are a smoke test, not a differential test against the official SDKs.
+What it does not establish: token accounts, wallet inventory and stake accounts have **not** been read live, and only one Token-2022 mint has. Testnet has not been read. Seven accounts are a smoke test, not a differential test against the official SDKs.
 
 The first live run found two things, both fixed in `247e8f0`:
 

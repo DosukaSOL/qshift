@@ -1,0 +1,139 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>QSHIFT thread graphics</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#07060f;font-family:"Metropolis","Montserrat","Inter",system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+:root{--violet:#9b87ff;--mint:#25d9a8;--ink:#15122e;--panel:#1a1736;--line:#34305c;--soft:#b9b4d8;--amber:#f0b13a}
+.g{width:1600px;height:900px;position:relative;overflow:hidden;padding:62px 96px 0;background:radial-gradient(1100px 640px at 30% 30%,#241d52 0%,#130f2a 58%,#0b0919 100%)}
+.g::before{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);background-size:80px 80px;-webkit-mask-image:radial-gradient(900px 520px at 30% 35%,#000,transparent)}
+.g>*{position:relative}
+.brand{position:absolute;left:96px;bottom:54px;display:flex;align-items:center;gap:14px;font-weight:800;letter-spacing:.06em;font-size:26px}
+.brand svg{width:40px;height:40px}
+.foot{position:absolute;right:96px;bottom:60px;font-size:22px;color:var(--soft);font-weight:600}
+.k{font-size:24px;font-weight:700;color:var(--mint);margin-bottom:18px}
+h2{font-size:60px;font-weight:800;letter-spacing:-.025em;line-height:1.08;max-width:1300px}
+h2 i{font-style:normal;color:var(--mint)} h2 u{text-decoration:none;color:var(--violet)}
+p.l{font-size:30px;color:var(--soft);font-weight:500;line-height:1.4;margin-top:30px;max-width:1300px}
+.row{display:flex;gap:28px;margin-top:42px}
+.c{flex:1;background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:36px 36px 38px}
+.c b{display:block;font-size:34px;font-weight:800;line-height:1.18}
+.c span{display:block;font-size:25px;color:var(--soft);margin-top:14px;line-height:1.4;font-weight:500}
+.c span.tag{display:inline-block;margin-top:0;line-height:1.2}
+.c.m{border-color:var(--mint);box-shadow:0 0 60px #25d9a82e}
+.c.v{border-color:var(--violet)}
+.tag{display:inline-block;font-size:21px;font-weight:800;padding:6px 14px;border-radius:7px;margin-bottom:18px}
+.tag.done{background:#0f3a34;color:var(--mint)} .tag.tgt{background:#2a2358;color:var(--violet)} .tag.a{background:#3c2f12;color:var(--amber)} .tag.s{background:#2a2648;color:var(--soft)}
+.chip{display:inline-flex;align-items:center;gap:10px;font-size:25px;font-weight:700;padding:9px 20px 9px 13px;border-radius:999px;white-space:nowrap;justify-self:start}
+.chip svg{width:24px;height:24px}
+.chip.cl{background:#3c2f12;color:var(--amber)} .chip.mx{background:#2a2358;color:var(--violet)} .chip.un,.chip.na{background:#2a2648;color:var(--soft)} .chip.pq{background:#0f3a34;color:var(--mint)}
+.lab{display:grid;grid-template-columns:500px 1fr;gap:17px 34px;align-items:center;margin-top:36px;font-size:26px;color:var(--soft);font-weight:500;line-height:1.35}
+.lab em{font-style:normal;color:#fff;font-weight:700}
+.flow{display:flex;align-items:stretch;gap:0;margin-top:42px}
+.flow .c{padding:30px 26px}
+.flow .c b{font-size:34px}.flow .c span{font-size:24px}
+.flow .ar{width:54px;display:grid;place-items:center;color:var(--violet);font-size:40px;font-weight:800;flex:none}
+.mono{font-family:"JetBrains Mono","DejaVu Sans Mono",ui-monospace,monospace}
+.no{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:44px}
+.no div{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:28px 34px;font-size:34px;font-weight:700;display:flex;gap:18px;align-items:center}
+.no div::before{content:"✕";color:#ff8c9c;font-size:30px;font-weight:800}
+.no.yes div::before{content:"✓";color:var(--mint)}
+.node{position:absolute;padding:16px 26px;border-radius:14px;font-size:27px;font-weight:700;background:var(--panel);border:1.5px solid var(--line)}
+.node small{display:block;font-size:19px;color:var(--soft);font-weight:500;margin-top:3px}
+.node.c0{background:#2a2358;border-color:var(--violet);font-size:32px;padding:22px 36px}
+.big{font-size:44px;font-weight:800;color:var(--mint)}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<g id="mk"><path d="M704 352A352 352 0 1 0 352 704L352 584A232 232 0 1 1 584 352Z" fill="#9b87ff"/><path d="M784 432A352 352 0 0 1 432 784L432 664A232 232 0 0 0 664 432Z" fill="#25d9a8"/></g>
+<g id="mka"><path d="M704 352A352 352 0 1 0 352 704L352 584A232 232 0 1 1 584 352Z" fill="currentColor" opacity=".5"/><path d="M784 432A352 352 0 0 1 432 784L432 664A232 232 0 0 0 664 432Z" fill="currentColor"/></g>
+</defs></svg>
+
+<section class="g" id="g2">
+  <div class="k">Why now</div>
+  <h2>Solana has a <i>post-quantum</i> roadmap. Two tracks, two dates.</h2>
+  <div class="row">
+    <div class="c v"><span class="tag tgt">Target · Q1 2027</span><b>Recovery keys for assets</b><span>A native program to pre-register backup keys under post-quantum schemes: Falcon-512, ML-DSA-44, SLH-DSA-128s. Mainnet goal: 31 March 2027.</span></div>
+    <div class="c v"><span class="tag tgt">Target · end of 2027</span><b>Quantumglow for consensus</b><span>Validator votes move from BLS12-381 to a hash-based signature scheme. Nothing for asset owners to do.</span></div>
+    <div class="c m"><span class="tag done">Today</span><b>No action needed</b><span>That is the Solana Foundation’s own guidance for asset owners. These are goals, not promises.</span></div>
+  </div>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">Source: Solana Foundation, 3 Dec 2026</div>
+</section>
+
+<section class="g" id="g3">
+  <div class="k">The question</div>
+  <h2>Every asset answers to <i>keys</i>.<br>Do you know which ones?</h2>
+  <svg style="position:absolute;left:0;top:0" width="1600" height="900"><g fill="none" stroke="#5a52a0" stroke-width="3"><path d="M800 600 L400 470"/><path d="M800 600 L1200 470"/><path d="M800 600 L400 730"/><path d="M800 600 L1200 730"/></g></svg>
+  <div class="node c0" style="left:672px;top:556px">Your token</div>
+  <div class="node" style="left:180px;top:420px">Mint authority<small>can create more supply</small></div>
+  <div class="node" style="left:1110px;top:420px">Freeze authority<small>can freeze holder accounts</small></div>
+  <div class="node" style="left:180px;top:690px">Permanent delegate<small>can move anyone’s tokens</small></div>
+  <div class="node" style="left:1110px;top:690px">Upgrade authority<small>can replace program code</small></div>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div>
+</section>
+
+<section class="g" id="g4">
+  <div class="k">What a report tells you</div>
+  <h2>Two questions, <u>kept apart</u>.</h2>
+  <div class="row">
+    <div class="c"><span class="tag a">Admin control</span><b>What can this role do today?</b><span>Mint, freeze, permanent delegate, transfer hooks, upgrade authority, delegated allowances. Ordinary admin risk, with a severity.</span></div>
+    <div class="c v"><span class="tag tgt">Cryptographic transition</span><b>How is this role authorized?</b><span>A classical Ed25519 signature, an M-of-N multisig, a program-controlled address — or unknown. One finding per authority edge.</span></div>
+  </div>
+  <p class="l">Revoking an authority removes an admin power. It never makes a token “quantum-safe”, and a report never says it does.</p>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">31 public rules · ruleset 2026.12.0</div>
+</section>
+
+<section class="g" id="g5">
+  <div class="k">The vocabulary</div>
+  <h2>Six labels. <i>Unknown</i> is never rounded up to “fine”.</h2>
+  <div class="lab">
+    <span class="chip cl"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Classical authorization observed</span><span><em>Ed25519 signature.</em> Normal today; a conditional future exposure.</span>
+    <span class="chip mx"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Mixed dependencies</span><span>Some roles classical, others not fully traced.</span>
+    <span class="chip un"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Unknown</span><span>Not enough evidence, e.g. a program-controlled address.</span>
+    <span class="chip na"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Not applicable</span><span>No such role. Not a security claim.</span>
+    <span class="chip pq" style="opacity:.55"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>Recovery registered</span><span><em>Reserved.</em> Cannot be produced until the registry is live and verified.</span>
+    <span class="chip pq" style="opacity:.55"><svg viewBox="0 0 784 784"><use href="#mka"/></svg>PQ authorization verified</span><span><em>Reserved.</em> No cluster qualifies today.</span>
+  </div>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div>
+</section>
+
+<section class="g" id="g6">
+  <div class="k">Don’t trust it. Check it.</div>
+  <h2>Every report carries its <i>own evidence</i>.</h2>
+  <div class="flow">
+    <div class="c"><b>Acquire</b><span>Bounded read-only RPC. Each call records its slot.</span></div><div class="ar">→</div>
+    <div class="c"><b>Evaluate</b><span>Pure and deterministic. No network, clock or randomness.</span></div><div class="ar">→</div>
+    <div class="c"><b>Manifest</b><span class="mono" style="font-size:21px">RFC 8785 canonical JSON + SHA-256 digest</span></div><div class="ar">→</div>
+    <div class="c m"><b>Verify</b><span>Replay the rules in your browser. Same input, same answer.</span></div>
+  </div>
+  <p class="l">Integrity, not authenticity: a matching digest shows the file is intact, not who made it — and an RPC answer is not a state proof. QSHIFT says so on the page.</p>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">Zero runtime dependencies</div>
+</section>
+
+<section class="g" id="g7">
+  <div class="k">Safe by construction</div>
+  <h2>What QSHIFT will <u>never</u> ask you for.</h2>
+  <div class="no">
+    <div>Your seed phrase</div><div>A wallet connection</div><div>A signature</div><div>A private key</div><div>An account or email</div><div>To move your funds</div>
+  </div>
+  <p class="l">Read-only end to end. No signing or sending code exists in the engine, and a test fails if any appears.</p>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div><div class="foot">If a site asks for these, it is not QSHIFT</div>
+</section>
+
+<section class="g" id="g8">
+  <div class="k">Honest limits</div>
+  <h2>What it is <u>not</u>.</h2>
+  <div class="row">
+    <div class="c"><b>Not a “quantum-safe” badge</b><span>No score, no certification, no pay-for-verified mark.</span></div>
+    <div class="c"><b>Not an audit</b><span>Open source is not assurance. No independent security review has happened yet.</span></div>
+    <div class="c"><b>Not a wallet or a token</b><span>No custody, no token sale, no on-chain writes. Migration steps wait for Solana’s real registry.</span></div>
+  </div>
+  <p class="l">What cannot be read is reported as unknown. Independent — not affiliated with the Solana Foundation.</p>
+  <div class="brand"><svg viewBox="0 0 784 784"><use href="#mk"/></svg>QSHIFT</div>
+</section>
+
+<section class="g" id="g9" style="padding-top:150px;text-align:center;background:radial-gradient(1100px 640px at 50% 40%,#241d52 0%,#130f2a 58%,#0b0919 100%)">
+  <div style="display:inline-flex;align-items:center;gap:36px"><svg viewBox="0 0 784 784" width="150" height="150"><use href="#mk"/></svg><span style="font-size:118px;font-weight:800;letter-spacing:.04em">QSHIFT</span></div>
+  <div style="font-size:52px;font-weight:800;margin-top:44px;letter-spacing:-.02em">See who can sign for it.</div>
+  <div class="big" style="margin-top:56px">dosukasol.github.io/qshift</div>
+  <div style="font-size:32px;color:var(--soft);font-weight:600;margin-top:18px">github.com/DosukaSOL/qshift</div>
+  <div style="font-size:24px;color:var(--soft);font-weight:600;margin-top:60px">Free · Open source · Apache-2.0 · Runs in your browser</div>
+</section>
+</body></html>
