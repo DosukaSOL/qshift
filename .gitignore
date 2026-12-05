@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+dist/
+.DS_Store
+coverage/
+*.pem
+*.key
+id.json
+*keypair*.json
+.qshift-data/

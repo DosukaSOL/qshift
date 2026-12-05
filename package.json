@@ -1,0 +1,23 @@
+{
+  "name": "qshift",
+  "private": true,
+  "version": "0.1.0",
+  "description": "QSHIFT — independent post-quantum transition and verification layer for Solana. Read-only by default.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=22.18.0" },
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "link": "node scripts/link-workspace.mjs",
+    "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:secrets": "node scripts/secret-scan.ts",
+    "dev": "node apps/api/src/main.ts",
+    "dev:fixtures": "QSHIFT_FIXTURE_MODE=1 node apps/api/src/main.ts",
+    "cli": "node apps/cli/src/main.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0 || ^6.0.0"
+  }
+}
