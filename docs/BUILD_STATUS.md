@@ -12,7 +12,7 @@ Status of every V3 requirement is in [`EXPANSION_STATUS.md`](EXPANSION_STATUS.md
 
 The first build was audited against commit `d4e5b03`. The findings, their reproduction on that commit, the fixes and what remains are in [`AUDIT_REMEDIATION.md`](../AUDIT_REMEDIATION.md). In short:
 
-- 13 of 14 P0 findings fixed with regression tests that fail on the baseline; QS-010 (lockfile, SHA-pinned actions, SBOM) is blocked without registry access.
+- All 14 P0 findings fixed with regression tests that fail on the baseline. QS-010 (lockfile, SHA-pinned actions, SBOM) was closed in the third iteration by generating the lockfile inside GitHub Actions.
 - Suite: 75 tests, 75 pass. Typecheck clean. Secret scan clean. Browser test passes, including a four-size × two-theme layout matrix.
 - Live, in GitHub Actions on commit `e48b858`: smoke test 7 of 7; new differential test 84 comparisons against the RPC node's own decoder and replayed scans, 0 mismatches, 1 step skipped (provider refused a discovery method).
 - The site now leads every result with a plain verdict and status symbols; the technical report sits under "Technical details". Wallet results can check each token held.
