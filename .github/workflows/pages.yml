@@ -1,0 +1,83 @@
+name: pages
+
+# Builds the static website, checks it in a real browser, deploys it to GitHub Pages,
+# then checks the deployed site against real public RPC.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the browser test tool (test-only; nothing is shipped from it)
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Link workspace
+        run: node scripts/link-workspace.mjs
+      - name: Build the site
+        run: node scripts/build-site.ts --base-url "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+      - name: End-to-end check in a real browser (mock RPC, synthetic accounts)
+        run: node scripts/e2e-site.ts
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - run: node scripts/link-workspace.mjs
+      - name: Real scans on the deployed site through public RPC
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          set +e
+          sleep 20
+          node scripts/e2e-site.ts --url "$PAGE_URL"
+          code=$?
+          if [ "$code" = "3" ]; then echo "::warning::Public RPC did not answer from this runner; the live scan was not verified"; exit 0; fi
+          exit $code

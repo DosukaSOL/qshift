@@ -39,6 +39,10 @@ Node 22.18 or newer. TypeScript must stay erasable-only (no enums, namespaces or
 
 Small, coherent commits. Describe what changed and how you checked it. Changes touching `packages/protocol-adapters`, the write gate, or anything in `docs/activation-checklist.md` need a second reviewer.
 
+## Licence of contributions
+
+By contributing you agree that your contribution is licensed under the Apache License 2.0, as the rest of the project is.
+
 ## Conduct
 
 See `CODE_OF_CONDUCT.md`.

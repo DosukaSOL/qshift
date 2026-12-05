@@ -14,7 +14,8 @@ import type {
   ScanReport,
   VerificationResult,
 } from "@qshift/schemas";
-import { addr, api, clear, copyButton, downloadJson, errorBox, h, labelChip, looksLikeAddress, severity, short, table, units } from "./dom.ts";
+import { addr, api, clear, copyButton, downloadJson, errorBox, h, labelChip, looksLikeAddress, severity, shareUrl, short, site, table, units } from "./dom.ts";
+import { REPO_URL, exampleLinks, faq } from "./info.ts";
 
 export interface Source { id: string; title: string; publisher: string; url: string; published: string | null; verification: string }
 export interface Milestone { date: string; kind: "done" | "target"; title: string; who: string | null; sourceIds: string[]; note: string | null }
@@ -108,6 +109,7 @@ export function homeView(ctx: Ctx): HTMLElement {
     ["/pulse", "Pulse", "Protocol milestones and capability state, with sources and dates."],
     ["/launch", "Launch", "Check a token configuration before you create it. Dry run only."],
     ["/wallet", "Wallet", "Watch-only inventory of an address. No keys, no signing."],
+    ["/learn", "Learn", "The post-quantum transition in plain words, and what every term means."],
     ["/developers", "Developers", "API, CLI, rule set and the open-source engine."],
   ];
   return page(
@@ -115,13 +117,20 @@ export function homeView(ctx: Ctx): HTMLElement {
       h("h1", {}, "See who can sign for it, and what the post-quantum transition changes."),
       h("p", { class: "lede" }, "Paste any Solana address. QSHIFT reads the chain, lists every authority behind it with the evidence, and tells you plainly what is known, what is not, and what you can do today. No wallet connection. Nothing to sign."),
       searchForm(ctx),
+      exampleLinks(ctx),
       ctx.caps.fixtureMode ? h("p", { class: "hint" }, "Fixture mode is on. Choose the localnet cluster and open a synthetic example under Scan.") : null,
+      site.staticMode ? h("p", { class: "hint" }, "Runs entirely in your browser. No account, no install, no server in between. ", h("a", { href: "/data-source", "data-link": true }, "Where the data comes from")) : null,
     ),
+    block("How it works", null, h("ol", { class: "steps" },
+      h("li", {}, h("h3", {}, "Paste an address"), h("p", { class: "muted small" }, "A token, a wallet, a token account or a program. Public addresses only; names and tickers are not accepted because they prove nothing.")),
+      h("li", {}, h("h3", {}, "See who controls it"), h("p", { class: "muted small" }, "Every authority behind it, what each one can do today, and how each is authorized — with the exact account field as evidence.")),
+      h("li", {}, h("h3", {}, "Check it yourself"), h("p", { class: "muted small" }, "Download the evidence and replay the public rules in your browser. Same input, same answer, for anyone.")))),
     block(`Where ${cap.cluster} stands`, `capability manifest ${cap.manifestVersion}, sources checked ${cap.sourcesVerifiedAt}`,
       h("p", { class: "muted" }, `Transactions on this cluster are signed with ${cap.transactionSignatureSchemes.join(", ")}. Nothing below is enabled in QSHIFT until it is activated on-chain and independently verified. Asset owners are not being asked to move funds.`),
       capabilityTable(ctx, cap)),
     block("What you can do here", null,
       h("div", { class: "cols" }, modules.map(([href, name, text]) => h("a", { class: "panel", href, "data-link": true, style: "text-decoration:none;color:inherit" }, h("h3", {}, name), h("p", { class: "muted small", style: "margin:6px 0 0" }, text))))),
+    block("Common questions", null, faq(ctx), h("p", { style: "margin-top:12px" }, h("a", { href: "/learn", "data-link": true }, "Read the plain-language guide"), " · ", h("a", { href: REPO_URL, rel: "noopener noreferrer", target: "_blank" }, "Source code on GitHub"))),
   );
 }
 
@@ -185,7 +194,7 @@ export function reportView(ctx: Ctx, cluster: ClusterId, address: string, mode: 
       root.append(...renderReport(ctx, res, mode));
     } catch (e) {
       clear(root);
-      root.append(h("h1", { style: "font-size:24px;margin-bottom:14px" }, "Could not scan this address"), errorBox(e, load), h("p", { class: "muted", style: "margin-top:12px" }, "Nothing was signed or sent. You can also run the open-source engine locally with your own RPC provider."));
+      root.append(h("h1", { style: "font-size:24px;margin-bottom:14px" }, "Could not scan this address"), errorBox(e, load), h("p", { class: "muted", style: "margin-top:12px" }, "Nothing was signed or sent. ", site.staticMode ? h("a", { href: "/data-source", "data-link": true }, "Change the data source") : "You can also run the open-source engine locally with your own RPC provider."));
     }
   };
   void load();
@@ -237,11 +246,19 @@ function renderReport(ctx: Ctx, res: ScanResponse, mode: "scan" | "wallet"): HTM
       h("button", { type: "button", onclick: () => downloadJson(`qshift-${short(r.target).replace("…", "-")}-${m.digest.value.slice(0, 8)}.json`, m) }, "Download evidence (JSON)"),
       h("a", { class: "btn", href: `/verify/${m.digest.value}`, "data-link": true }, "Verify this report"),
       h("a", { class: "btn", href: `/migrate/${cluster}/${r.target}`, "data-link": true }, "Plan migration"),
-      copyButton(`${location.origin}/scan/${cluster}/${r.target}`, "Copy link"),
+      copyButton(shareUrl(`/scan/${cluster}/${r.target}`), "Copy link"),
       explorer(r.target, cluster) ? h("a", { class: "btn", href: explorer(r.target, cluster)!, rel: "noopener noreferrer", target: "_blank" }, "Open in Solana Explorer") : null),
   );
 
   const main: (Node | null)[] = [head];
+  const notable = admin.filter((f) => f.severity === "high" || f.severity === "attention").slice(0, 4);
+  main.push(h("div", { class: "panel inshort" }, h("h2", {}, "In short"),
+    h("ul", {},
+      h("li", {}, `This is a ${r.targetDescription.charAt(0).toLowerCase()}${r.targetDescription.slice(1)}.`),
+      notable.length ? notable.map((f) => h("li", {}, f.title, ".")) : h("li", {}, "No notable admin powers were found on the accounts read."),
+      h("li", {}, crypto.some((f) => f.state === "classical-authorization-observed") ? "Its roles are authorized with ordinary (classical) signatures, as everything on Solana is today." : "How its roles are authorized could not be fully determined; see the table below."),
+      h("li", {}, h("strong", {}, "Nothing here calls for action. "), "Do not move funds because of this report.")),
+    h("p", { class: "small muted", style: "margin:8px 0 0" }, "New to these terms? ", h("a", { href: "/learn", "data-link": true }, "Read the plain-language guide."))));
   if (res.freshness.fixtureData) main.push(h("p", { class: "callout warn", style: "margin-top:14px" }, h("strong", {}, "Synthetic fixture. "), "This account does not exist on any Solana cluster. It is test data for trying the interface."));
   if (!r.coverage.complete) main.push(h("p", { class: "callout warn", style: "margin-top:14px" }, h("strong", {}, "Partial report. "), "Some accounts could not be read or interpreted. Findings below are correct for what was read; anything missing is unknown, not safe. See Coverage."));
 
@@ -284,6 +301,7 @@ export function scanLanding(ctx: Ctx): HTMLElement {
     h("h1", { style: "font-size:30px" }, "Scan an address"),
     h("p", { class: "lede muted", style: "margin:10px 0 18px" }, "Works for token mints, wallets, token accounts and programs. Read-only: QSHIFT never asks you to connect a wallet or sign."),
     searchForm(ctx),
+    exampleLinks(ctx),
     ctx.caps.fixtureMode && ctx.cluster === "localnet"
       ? block("Synthetic examples", "fixture mode", table(["Example", "What it shows", "Address"], ctx.caps.fixtureDirectory.map((d) => h("tr", {}, h("td", {}, h("a", { href: `/scan/localnet/${d.address}`, "data-link": true }, d.label)), h("td", {}, d.description), h("td", {}, addr(d.address)))), "Synthetic example accounts", ""))
       : null,
@@ -571,7 +589,10 @@ export function walletLanding(ctx: Ctx): HTMLElement {
 
 export function developersView(ctx: Ctx): HTMLElement {
   const routes = h("div", {}, h("p", { class: "loading", role: "status" }, "Loading the API contract…"));
-  api<{ paths: Record<string, Record<string, { summary: string }>> }>("/openapi.json").then(
+  if (site.staticMode) {
+    clear(routes);
+    routes.append(h("div", { class: "panel" }, h("p", {}, "This website has no server: the engine runs in your browser. The same operations are available as a read-only HTTP API when you run QSHIFT yourself:"), h("pre", {}, "node apps/api/src/main.ts        # web app + API on http://127.0.0.1:8787\ncurl http://127.0.0.1:8787/openapi.json"), h("p", { class: "small muted", style: "margin:0" }, "17 routes, OpenAPI 3.1. No endpoint builds, signs or submits a transaction.")));
+  } else api<{ paths: Record<string, Record<string, { summary: string }>> }>("/openapi.json").then(
     (doc) => {
       clear(routes);
       const rows = Object.entries(doc.paths).flatMap(([path, ops]) => Object.entries(ops).map(([method, op]) => h("tr", {}, h("td", {}, h("span", { class: "state" }, method.toUpperCase())), h("td", { class: "mono" }, path), h("td", {}, op.summary))));
@@ -596,9 +617,9 @@ export function developersView(ctx: Ctx): HTMLElement {
   return page(
     h("h1", { style: "font-size:30px" }, "Build on the same evidence"),
     h("p", { class: "lede muted", style: "margin:10px 0 6px" }, `The engine behind this site is open source and has no dependencies. Run it locally with your own RPC provider, or call this read-only API. Engine ${ctx.caps.engine.version}, ruleset ${ctx.caps.engine.ruleset}.`),
-    block("Command line", null, h("pre", {}, "git clone <this repository> && cd qshift\nnode scripts/link-workspace.mjs          # or: pnpm install\nnode apps/cli/src/main.ts scan <address> --cluster mainnet-beta --out report.json\nnode apps/cli/src/main.ts verify report.json\nnode apps/cli/src/main.ts rules"),
+    block("Command line", null, h("pre", {}, `git clone ${REPO_URL}.git && cd qshift\n` + "node scripts/link-workspace.mjs          # or: pnpm install\nnode apps/cli/src/main.ts scan <address> --cluster mainnet-beta --out report.json\nnode apps/cli/src/main.ts verify report.json\nnode apps/cli/src/main.ts rules"),
       h("p", { class: "small muted" }, "Needs Node 22.18 or newer. No account, no API key. The CLI never reads or asks for a key.")),
-    block("HTTP API", "read-only, no key needed for low volume", routes, h("p", { class: "small muted", style: "margin-top:8px" }, "Contract: ", h("a", { href: "/openapi.json" }, "/openapi.json"), ". No endpoint builds, signs or submits a transaction. The server does not accept RPC URLs from clients.")),
+    block("HTTP API", site.staticMode ? "when self-hosted" : "read-only, no key needed for low volume", routes, site.staticMode ? null : h("p", { class: "small muted", style: "margin-top:8px" }, "Contract: ", h("a", { href: "/openapi.json" }, "/openapi.json"), ". No endpoint builds, signs or submits a transaction. The server does not accept RPC URLs from clients.")),
     block("Rules", "the complete public rule set", rules),
   );
 }

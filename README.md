@@ -3,6 +3,8 @@
 </p>
 
 <p align="center">
+  <a href="https://dosukasol.github.io/qshift/"><img alt="Website: live" src="https://img.shields.io/badge/website-live-25D9A8"></a>
+  <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-15122E">
   <img alt="Status: read-only MVP" src="https://img.shields.io/badge/status-read--only%20MVP-6C4DF6">
   <img alt="Runtime dependencies: none" src="https://img.shields.io/badge/runtime%20dependencies-0-25D9A8">
   <img alt="Node 22.18 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2022.18-15122E">
@@ -16,6 +18,11 @@
   Paste a Solana address. QSHIFT reads the chain, lists every authority behind it with the evidence,<br>
   and tells you what is known, what is not, and what you can do today.<br>
   <strong>No wallet connection. Nothing to sign. No account.</strong>
+</p>
+
+<p align="center">
+  <a href="https://dosukasol.github.io/qshift/"><strong>Open QSHIFT in your browser →</strong></a><br>
+  <sub>Nothing to install. The engine runs on your device and reads public chain data directly.</sub>
 </p>
 
 <p align="center">
@@ -59,15 +66,18 @@ QSHIFT answers those with reproducible evidence. It does not sell a score, a tok
 | **Launch** | Token configuration validator and plain-language dry run with explicit acknowledgement of irreversible steps | Validator implemented and tested; builds nothing |
 | **API / SDK / CLI** | 17 routes with an OpenAPI 3.1 contract, a typed client, and a zero-dependency CLI | Implemented and tested locally |
 | **Wallet** | Watch-only inventory view; signer-mode gate that refuses every signing mode | Watch-only only; **no signing wallet exists** |
+| **Website** | The whole interface as a static site on GitHub Pages: the engine runs in the browser, with a plain-language guide and examples | Live; checked end to end in a real browser on every deploy |
 
 The candid, per-module report — including what is untested, partial, blocked or not started — is in **[docs/BUILD_STATUS.md](docs/BUILD_STATUS.md)**.
 
 ## Quick start
 
-Requires **Node 22.18 or newer**. There are no runtime dependencies to install.
+**Just want to use it?** Open **https://dosukasol.github.io/qshift/** — no install, no account. Paste an address or try one of the examples.
+
+To run it yourself you need **Node 22.18 or newer**. There are no runtime dependencies to install.
 
 ```bash
-git clone https://github.com/<owner>/qshift.git && cd qshift
+git clone https://github.com/DosukaSOL/qshift.git && cd qshift
 node scripts/link-workspace.mjs      # links the workspace packages (or: pnpm install)
 
 # Web app + API on http://127.0.0.1:8787, reading mainnet/devnet/testnet through public RPC
@@ -242,6 +252,6 @@ The mark is a ring whose tail is a displaced piece of itself: a Q in the middle 
 
 ## License and disclaimers
 
-The licence is **not yet chosen**: Apache-2.0 is proposed for the engine, rules, schemas, adapters, CLI and SDK, pending the owner's confirmation (see [LICENSE.md](LICENSE.md)). Until then all rights are reserved.
+Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE). You can use, modify and redistribute the code, including commercially, and the licence includes a patent grant. The QSHIFT name and logo are not covered by that licence; see [brand/README.md](brand/README.md).
 
 QSHIFT reports describe on-chain data as returned by an RPC provider at a point in time. They are not an audit, a guarantee, investment advice, or a statement that anything is "quantum-safe". Open source is not an assurance guarantee either: this code has not had an independent security review.

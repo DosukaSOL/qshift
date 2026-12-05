@@ -80,7 +80,8 @@ export class JsonRpcAdapter implements RpcAdapter {
     this.url = assertSafeEndpoint(opts.endpoint);
     this.timeoutMs = opts.timeoutMs ?? 10_000;
     this.maxResponseBytes = opts.maxResponseBytes ?? 8 * 1024 * 1024;
-    this.fetchImpl = opts.fetch ?? globalThis.fetch;
+    // Wrapped, not stored bare: browsers reject fetch called with another `this`.
+    this.fetchImpl = opts.fetch ?? ((input, init) => globalThis.fetch(input, init));
   }
 
   private async call(method: string, params: unknown[], signal?: AbortSignal): Promise<unknown> {

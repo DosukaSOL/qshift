@@ -2,5 +2,6 @@
   "name": "@qshift/app-wallet-extension",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module"
 }

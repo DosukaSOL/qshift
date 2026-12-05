@@ -18,6 +18,9 @@ First build. Read-only.
 - Brand kit.
 - PostgreSQL schema (not yet used by the API).
 
+- Static website for GitHub Pages: the engine runs in the browser; plain-language guide, examples, data-source settings.
+- Apache-2.0 licence.
+
 ### Known limitations
 - Live coverage is a six-account smoke test on mainnet-beta and devnet. No independent security review. See `docs/BUILD_STATUS.md`.
 

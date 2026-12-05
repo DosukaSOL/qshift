@@ -34,6 +34,8 @@ jobs:
         run: node scripts/secret-scan.ts
       - name: Typecheck
         run: npx tsc -p tsconfig.json --noEmit
+      - name: Static site builds
+        run: node scripts/build-site.ts
 
   # Reads long-standing public accounts on mainnet-beta and devnet and compares the
   # result with public facts. Read-only. Public RPC endpoints rate-limit shared

@@ -1,0 +1,21 @@
+QSHIFT
+Copyright 2026 The QSHIFT contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+QSHIFT is independent and is not affiliated with or endorsed by the Solana
+Foundation. "Solana" is a trademark of its owner. The QSHIFT name and logo are
+not licensed under Apache-2.0: Section 6 of the licence grants no trademark
+rights. See brand/README.md for permitted use.
+
+Third-party material
+- The wordmark in brand/ consists of outlines derived from Inter Display
+  SemiBold, copyright The Inter Project Authors, SIL Open Font License 1.1.
+  No font file is distributed.
+- Logo concepts in brand/concepts/ were generated for this project with
+  Higgsfield (GPT Image 2.6).
+- Account layouts for SPL Token, Token-2022, the Solana loaders, the stake
+  program and Metaplex Token Metadata were implemented from their public
+  documentation; no code was copied from those projects.
+
+QSHIFT has no runtime dependencies and bundles no third-party source code.

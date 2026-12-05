@@ -31,6 +31,19 @@ There are no user secrets to protect because the system never receives any.
 | **Supply-chain compromise** | No runtime dependencies; two dev dependencies | No lockfile yet; CI actions are pinned by tag, not by hash |
 | **Replay, unauthorized authority changes, key leakage** | Not applicable: there is no write path and no key | Becomes central when writes exist |
 
+## The static website
+
+The GitHub Pages site has no QSHIFT server, which changes a few things:
+
+| Concern | Position |
+| --- | --- |
+| Supply chain of the page | Served from this repository's Pages build. Modules are the source with types stripped; no third-party script, font or analytics. A compromise of the repository or of GitHub Pages would compromise the site |
+| Network policy | CSP by `<meta>`: `script-src 'self'`, `connect-src https:`. `connect-src` is broad because a visitor may choose their own RPC provider. The page holds no secret to exfiltrate and no script from elsewhere can run |
+| Clickjacking | `frame-ancestors` cannot be set from a meta tag. The site has no action that moves value, so framing gains an attacker nothing beyond a misleading presentation |
+| Custom RPC endpoint | HTTPS only; stored in that browser's local storage; never sent anywhere except as the request target |
+| Privacy | The RPC operator sees the visitor's IP and requested accounts. QSHIFT sees nothing |
+| Look-alike sites | The real site never asks for a wallet, seed phrase or signature. That sentence is on every page |
+
 ## Trust boundaries
 
 ```

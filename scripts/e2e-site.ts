@@ -1,0 +1,228 @@
+/**
+ * End-to-end check of the static website in a real browser.
+ *
+ *   node scripts/e2e-site.ts                      # builds are served locally; RPC is mocked with synthetic accounts
+ *   node scripts/e2e-site.ts --url https://…/     # the deployed site, real public RPC, real scans
+ *
+ * Exit codes: 0 ok, 1 a check failed, 3 (live mode only) the public RPC did not answer.
+ * Playwright is a test-only tool: `npm i --no-save playwright` or set QSHIFT_PLAYWRIGHT_DIR.
+ */
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { AddressInfo } from "node:net";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(process.env.QSHIFT_PLAYWRIGHT_DIR ? join(process.env.QSHIFT_PLAYWRIGHT_DIR, "x.js") : import.meta.url);
+const { chromium } = require("playwright") as typeof import("playwright");
+
+const urlArg = process.argv.indexOf("--url");
+const live = urlArg > 0;
+const shots = join(root, "dist", "e2e");
+mkdirSync(shots, { recursive: true });
+
+const failures: string[] = [];
+const notes: string[] = [];
+const check = (ok: boolean, what: string) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failures.push(what);
+};
+
+// --- local static server under /qshift/, like a GitHub project site ---------------
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain" };
+let base = live ? process.argv[urlArg + 1]! : "";
+let server: ReturnType<typeof createServer> | null = null;
+if (!live) {
+  const dist = join(root, "dist", "site");
+  if (!existsSync(join(dist, "index.html"))) throw new Error("run `node scripts/build-site.ts` first");
+  server = createServer((req, res) => {
+    const path = new URL(req.url ?? "/", "http://x").pathname;
+    if (!path.startsWith("/qshift/")) return void res.writeHead(404).end();
+    const rel = normalize(path.slice("/qshift/".length) || "index.html");
+    const file = join(dist, rel);
+    if (rel.startsWith("..") || !file.startsWith(dist) || !existsSync(file)) return void res.writeHead(404, { "content-type": "text/html" }).end(readFileSync(join(dist, "404.html")));
+    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+  });
+  await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/qshift/`;
+}
+
+// --- targets --------------------------------------------------------------------
+let mint: string, wallet: string, mintText: RegExp, adminText: RegExp;
+let mock: ((body: { method: string; params: unknown[] }) => Promise<unknown>) | null = null;
+if (live) {
+  mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"; // USDC
+  wallet = "";
+  mintText = /SPL Token mint/;
+  adminText = /Mint authority is active/;
+} else {
+  const fx = await import("@qshift/test-fixtures");
+  const core = await import("@qshift/core");
+  const world = await fx.demoWorld();
+  const adapter = new fx.FixtureRpcAdapter(world.accounts);
+  mint = world.a.mintT22!;
+  wallet = world.a.alice!;
+  mintText = /Token-2022 mint/;
+  adminText = /permanent delegate can move or burn/i;
+  const ui = (a: import("@qshift/core").RpcAccount | null) => (a === null ? null : { owner: a.owner, executable: a.executable, lamports: Number(a.lamports), data: [Buffer.from(a.data).toString("base64"), "base64"], space: a.space, rentEpoch: 0 });
+  // Test harness only: synthetic accounts answered under the real mainnet genesis hash so the
+  // site's chain-identity check passes. Nothing here is shipped in the website.
+  mock = async ({ method, params }) => {
+    const opts = { commitment: "finalized" as const, maxBytes: 8192, limit: 200 };
+    if (method === "getGenesisHash") return core.GENESIS_HASHES["mainnet-beta"];
+    if (method === "getMultipleAccounts") {
+      const r = await adapter.getMultipleAccounts(params[0] as string[], opts);
+      return { context: { slot: r.slot }, value: r.accounts.map(ui) };
+    }
+    if (method === "getTokenAccountsByOwner") {
+      const r = await adapter.getTokenAccountsByOwner(params[0] as string, (params[1] as { programId: string }).programId, opts);
+      return { context: { slot: r.slot }, value: r.accounts.map((x) => ({ pubkey: x.address, account: ui(x.account) })) };
+    }
+    throw new Error("unexpected method " + method);
+  };
+}
+
+const browser = await chromium.launch();
+const siteOrigin = new URL(base).origin;
+const hosts = new Set<string>();
+const problems: string[] = [];
+
+async function open(viewport: { width: number; height: number }, colorScheme: "light" | "dark" = "light") {
+  const ctx = await browser.newContext({ viewport, colorScheme });
+  const page = await ctx.newPage();
+  page.on("console", (m) => {
+    if (m.type() === "error") problems.push(m.text());
+  });
+  page.on("pageerror", (e) => problems.push("pageerror: " + e.message));
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.origin !== siteOrigin && u.protocol !== "blob:" && u.protocol !== "data:") hosts.add(u.host);
+  });
+  if (mock) {
+    await page.route((u) => u.origin !== siteOrigin, async (route) => {
+      const req = route.request();
+      const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const body = req.postDataJSON() as { id: number; method: string; params: unknown[] };
+      try {
+        return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: body.id, result: await mock!(body) }) });
+      } catch {
+        return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: body.id, error: { code: -32601, message: "not supported" } }) });
+      }
+    });
+  }
+  return { ctx, page };
+}
+const overflow = (page: import("playwright").Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const text = (page: import("playwright").Page) => page.evaluate(() => document.body.innerText);
+
+try {
+  // Home
+  const d = await open({ width: 1360, height: 900 });
+  await d.page.goto(base, { waitUntil: "networkidle" });
+  check(/See who can sign for it/.test(await text(d.page)), "home renders in static mode");
+  check((await d.page.getAttribute("html", "data-mode")) === "static", "page is the static build");
+  check(/Runs entirely in your browser/.test(await text(d.page)), "home says it runs in the browser");
+  await d.page.screenshot({ path: join(shots, "home.png") });
+
+  // Invalid input is explained, not scanned.
+  await d.page.fill("input.addr", "BONK");
+  await d.page.keyboard.press("Enter");
+  check(/not a Solana address/.test(await text(d.page)), "a name or ticker is refused with an explanation");
+
+  // Scan
+  await d.page.goto(`${base}#/scan/mainnet-beta/${mint}`, { waitUntil: "domcontentloaded" });
+  const outcome = await Promise.race([
+    d.page.waitForSelector(".report-head", { timeout: 60_000 }).then(() => "report" as const),
+    d.page.waitForSelector(".callout.bad", { timeout: 60_000 }).then(() => "error" as const),
+  ]).catch(() => "timeout" as const);
+  if (outcome !== "report") {
+    const msg = (await text(d.page)).slice(0, 400).replace(/\s+/g, " ");
+    if (live) {
+      notes.push(`scan did not complete (${outcome}): ${msg}`);
+      console.log(`UNREACHABLE scan of ${mint}: ${msg}`);
+      console.log(`third-party hosts contacted: ${[...hosts].join(", ") || "none"}`);
+      console.log(`console problems: ${problems.slice(0, 5).join(" | ") || "none"}`);
+      await d.page.screenshot({ path: join(shots, "scan-unreachable.png") });
+      process.exitCode = 3;
+      throw new Error("unreachable");
+    }
+    check(false, `scan completes (${outcome}): ${msg}`);
+  } else {
+    const t = await text(d.page);
+    check(mintText.test(t), "report identifies the kind of account");
+    check(adminText.test(t), "report lists the expected admin control");
+    check(/In short/.test(t) && /Nothing here calls for action/.test(t), "report has a plain-language summary");
+    check(/Classical authorization observed|Mixed dependencies/.test(t), "report shows a status label");
+    await d.page.locator("tr.selectable").first().click();
+    check(/What you can do/.test(await text(d.page)), "evidence drawer opens");
+    await d.page.screenshot({ path: join(shots, "report.png") });
+    await d.page.screenshot({ path: join(shots, "report-full.png"), fullPage: true });
+
+    // Verify, from the report
+    await d.page.click("text=Verify this report");
+    await d.page.waitForSelector(".checks", { timeout: 30_000 });
+    check(/Local replay passed/.test(await text(d.page)), "the report verifies by local replay in the browser");
+    await d.page.screenshot({ path: join(shots, "verify.png") });
+    await d.page.click("text=Compare with live state");
+    await d.page.waitForFunction(() => /No differences|State differs/.test(document.body.innerText), undefined, { timeout: 60_000 }).catch(() => {});
+    check(/No differences|State differs/.test(await text(d.page)), "live comparison runs in the browser");
+
+    // Migrate
+    await d.page.goto(`${base}#/migrate/mainnet-beta/${mint}`, { waitUntil: "domcontentloaded" });
+    await d.page.waitForSelector("text=Who holds what", { timeout: 60_000 });
+    check(/Waiting on protocol|Planned/.test(await text(d.page)), "migration plan renders");
+    await d.page.screenshot({ path: join(shots, "migrate.png"), fullPage: true });
+  }
+
+  // Informational pages
+  for (const [route, expect] of [["learn", /in plain words/], ["pulse", /Milestones/], ["developers", /engine runs in your browser/], ["wallet", /Signing is off/], ["data-source", /has no server/]] as const) {
+    await d.page.goto(`${base}#/${route}`, { waitUntil: "networkidle" });
+    check(expect.test(await text(d.page)), `${route} page renders`);
+    if (route === "learn" || route === "pulse") await d.page.screenshot({ path: join(shots, `${route}.png`), fullPage: true });
+  }
+  await d.page.fill("#rpc-devnet", "http://insecure.example");
+  await d.page.locator("#rpc-devnet").locator("xpath=..").locator("text=Save").click();
+  check(/HTTPS/.test(await text(d.page)), "a non-HTTPS endpoint is refused");
+
+  // Launch validator
+  await d.page.goto(`${base}#/launch`, { waitUntil: "networkidle" });
+  await d.page.fill("#mintauth", "11111111111111111111111111111111");
+  await d.page.check("#revokemint");
+  await d.page.click("button[type=submit]");
+  await d.page.waitForSelector(".callout");
+  check(/Irreversible/.test(await text(d.page)), "launch check flags the irreversible step");
+
+  // Reload on a deep link keeps the page (hash routing, no server rewrites).
+  await d.page.goto(`${base}#/learn`);
+  await d.page.reload({ waitUntil: "networkidle" });
+  check(/in plain words/.test(await text(d.page)), "deep links survive a reload");
+  await d.ctx.close();
+
+  // Phone, dark
+  const m = await open({ width: 390, height: 844 }, "dark");
+  for (const route of ["", "#/learn", wallet ? `#/wallet/mainnet-beta/${wallet}` : `#/scan/mainnet-beta/${mint}`]) {
+    await m.page.goto(base + route, { waitUntil: "networkidle" });
+    if (route.includes("mainnet")) await m.page.waitForSelector(".report-head, .callout.bad", { timeout: 60_000 }).catch(() => {});
+    check((await overflow(m.page)) <= 1, `no sideways scrolling on a phone: ${route || "home"}`);
+  }
+  if (wallet) check(/Holdings \(watch-only\)/.test(await text(m.page)), "wallet view lists holdings");
+  await m.page.screenshot({ path: join(shots, "phone.png"), fullPage: true });
+  await m.ctx.close();
+
+  check(problems.length === 0, `no console errors${problems.length ? ": " + problems.slice(0, 3).join(" | ") : ""}`);
+  console.log(`third-party hosts contacted: ${[...hosts].join(", ") || "none"}`);
+  if (!live) check([...hosts].every((h) => /publicnode\.com$|solana\.com$/.test(h)), "only RPC hosts are contacted besides the site itself");
+} catch (e) {
+  if (!(e instanceof Error && e.message === "unreachable")) {
+    failures.push("crashed: " + (e instanceof Error ? e.message : String(e)));
+    console.log("FAIL crashed:", e);
+  }
+} finally {
+  await browser.close();
+  server?.close();
+}
+if (failures.length) process.exitCode = 1;
+console.log(`\ne2e ${live ? "(live)" : "(mock RPC)"}: ${failures.length ? failures.length + " failed" : process.exitCode === 3 ? "public RPC unreachable" : "all checks passed"}`);

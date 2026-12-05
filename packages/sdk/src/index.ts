@@ -37,7 +37,7 @@ export class QshiftClient {
     const loopback = url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]";
     if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) throw new QshiftError("invalid-input", "baseUrl must use HTTPS (plain HTTP only for loopback)");
     this.base = url.origin;
-    this.fetchImpl = opts.fetch ?? globalThis.fetch;
+    this.fetchImpl = opts.fetch ?? ((input, init) => globalThis.fetch(input, init));
     this.timeoutMs = opts.timeoutMs ?? 30_000;
   }
 

@@ -5,6 +5,25 @@
  */
 import { LABEL_TEXT, type Label, type Severity } from "@qshift/schemas";
 
+/**
+ * Two ways to run the same interface:
+ *  - served by the QSHIFT API (paths, server-side RPC), or
+ *  - as a static site (hash routes; the engine and the RPC reads run in this browser).
+ */
+export const site = { staticMode: document.documentElement.dataset.mode === "static" };
+
+export function routeHref(path: string): string {
+  return site.staticMode ? "#" + path : path;
+}
+export function currentPath(): string {
+  if (!site.staticMode) return location.pathname;
+  const hash = location.hash.slice(1);
+  return hash.startsWith("/") ? hash : "/";
+}
+export function shareUrl(path: string): string {
+  return site.staticMode ? `${location.origin}${location.pathname}#${path}` : `${location.origin}${path}`;
+}
+
 type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, string | number | boolean | null | undefined | ((e: Event) => void)>;
 
@@ -16,7 +35,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
     else if (k === "class") el.className = String(v);
     // CSSOM assignment, not a style attribute: allowed under the strict style-src policy.
     else if (k === "style") el.style.cssText = String(v);
-    else if (k === "href") el.setAttribute("href", safeHref(String(v)));
+    else if (k === "href") el.setAttribute("href", safeHref(attrs["data-link"] ? routeHref(String(v)) : String(v)));
     else el.setAttribute(k, v === true ? "" : String(v));
   }
   for (const c of children.flat()) {
@@ -155,6 +174,17 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {
+  if (site.staticMode) {
+    // No server: the same operations run in this page.
+    const local = await import("./local.ts");
+    try {
+      return (await local.localApi(path, body)) as T;
+    } catch (e) {
+      const err = e as { code?: unknown; message?: unknown };
+      if (typeof err?.code === "string" && typeof err?.message === "string") throw new ApiError(err.code, err.message, 0);
+      throw new ApiError("unavailable", "Something went wrong in the page while handling that request.", 0);
+    }
+  }
   let res: Response;
   try {
     res = await fetch(path, body === undefined ? { headers: { accept: "application/json" } } : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

@@ -19,8 +19,11 @@ Reversible engineering decisions made during the first build, with the reason fo
 | 11 | **The write gate is a hard-coded `false`.** | A flag can be flipped by mistake; a code change goes through review. |
 | 12 | **Fixture mode is an explicit environment flag, refused in production.** | The interface had to be exercised in a real browser without RPC access, without ever letting synthetic data pass as live. |
 | 13 | **Logo: Higgsfield concept 4 ("displaced ring")**, wordmark outlined from Inter Display SemiBold. | Most legible at 16–32 px, strongest silhouette, works in one colour. Outlines mean no font file is shipped. |
-| 14 | **The repository is private.** | The handoff says to release the core publicly only with owner approval. |
+| 14 | **The repository is public under Apache-2.0** (owner's instruction, 5 December 2026). | Permissive, widely understood, and carries an explicit patent grant, which matters for cryptography-adjacent code. The name and logo are excluded from the grant. |
 | 15 | **Commits are authored with the owner's GitHub no-reply address.** | Requested by the owner so commits count as contributions, without exposing a personal email. |
+
+| 16 | **The public website is a static site with the engine in the browser.** | "Anyone can use it without installing anything" with no server to run, pay for or trust. The shipped modules are the source files with types removed, so they can be compared with the repository. |
+| 17 | **Visitors may set their own RPC endpoint on the static site.** | The rule against client-supplied RPC URLs protects a server from being used as a proxy. With no server, the request comes from the visitor's own browser. |
 
 ## Assumptions
 
@@ -41,8 +44,8 @@ Reversible engineering decisions made during the first build, with the reason fo
 
 ## Owner choices needed
 
-1. Licence (Apache-2.0 proposed).
-2. Whether and when to make the repository public.
+1. ~~Licence~~ — Apache-2.0, decided.
+2. ~~Public repository~~ — public, decided.
 3. RPC provider.
 4. Trademark clearance for the name and mark.
 5. Whether reports should be signed, and who holds the key.

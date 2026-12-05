@@ -101,6 +101,7 @@ const WALLET_LIMITS = [
   "Assets held in escrow, vaults, lending markets, liquidity pools or other protocol positions are not attributed to this address.",
   "Token accounts are found by owner query only; accounts that merely delegate to this address are not listed.",
   "Inventory token accounts are not expanded to their mints. Scan a mint directly for its authorities.",
+  "Stake accounts are listed only when the data source supports the query; most public endpoints do not, so an empty stake list is not proof of no stake.",
 ];
 
 export function evaluate(bundle: SnapshotBundle, capability: ClusterCapability): ScanReport {

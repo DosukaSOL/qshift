@@ -105,6 +105,13 @@ Known gaps: Loader v4 is reported as unknown. `ConfidentialMintBurn` (extension 
 - `/wallet` shows a read-only inventory. `apps/wallet-extension/src/signers.ts` is a gate that makes every mode except watch-only unselectable, with tests.
 - **Not started:** the extension itself, Wallet Standard, transaction decoding, key storage, backup, any signing. No key-handling code exists in this repository.
 
+### Website — implemented, deployed, checked in a real browser
+
+- `scripts/build-site.ts` builds a static site into `dist/site`: the interface plus the engine as plain ES modules (types stripped, no bundler). `apps/web/src/local.ts` runs every operation in the browser; RPC reads go from the visitor's browser to a public endpoint, with fallback, or to an endpoint the visitor sets under *Data source*.
+- `.github/workflows/pages.yml` runs `scripts/e2e-site.ts` in Chromium before deploying (mock RPC, synthetic accounts: scan, evidence drawer, verify, live comparison, migrate, launch check, phone layout, no console errors, no unexpected hosts) and again against the deployed site with real public RPC.
+- The first browser run found a real defect, fixed before deploy: the RPC adapter stored `fetch` unbound, which browsers reject.
+- Limits: no server means no shared rate limiting or caching; public RPC endpoints throttle, and their operator sees the visitor's IP and the accounts requested. GitHub Pages cannot send security headers, so the Content-Security-Policy is a `<meta>` tag and `frame-ancestors` cannot be set. Stake accounts are not discovered through public endpoints.
+
 ### Brand — implemented
 
 - `brand/` — four Higgsfield concepts, the chosen mark, lockups, monochrome and on-dark variants, favicon, app icon, avatar, banner, social preview, PNG exports, and the build script. Usage guide in `brand/README.md`.
@@ -137,7 +144,6 @@ Known gaps: Loader v4 is reported as unknown. `ConfidentialMintBurn` (extension 
 | Need | Why |
 | --- | --- |
 | An RPC provider endpoint (or confirmation that public endpoints are acceptable) | Any hosted deployment; wider live testing without public rate limits |
-| Licence decision | Apache-2.0 is proposed; nothing is published until confirmed |
 | Trademark and naming check | Not done |
 | Independent security reviewer | Required before any write-capable feature; a human requirement |
 | Hosting, domain, PostgreSQL | Deployment |

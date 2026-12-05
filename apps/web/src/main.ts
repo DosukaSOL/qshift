@@ -4,7 +4,8 @@
  * last selected cluster.
  */
 import { CLUSTERS, type ClusterId } from "@qshift/schemas";
-import { api, clear, errorBox, h, looksLikeAddress, mark } from "./dom.ts";
+import { api, clear, currentPath, errorBox, h, looksLikeAddress, mark, site } from "./dom.ts";
+import { REPO_URL, dataSourceView, learnView } from "./info.ts";
 import { developersView, homeView, launchView, migrateView, pulseView, reportView, scanLanding, verifyView, walletLanding, type Capabilities, type Ctx } from "./views.ts";
 
 const main = document.getElementById("main")!;
@@ -32,7 +33,7 @@ function applyTheme(theme: string | null): void {
 }
 applyTheme(stored("qshift.theme"));
 
-const MODULES: [string, string][] = [["/scan", "Scan"], ["/migrate", "Migrate"], ["/verify", "Verify"], ["/pulse", "Pulse"], ["/launch", "Launch"], ["/wallet", "Wallet"], ["/developers", "Developers"]];
+const MODULES: [string, string][] = [["/scan", "Scan"], ["/migrate", "Migrate"], ["/verify", "Verify"], ["/pulse", "Pulse"], ["/launch", "Launch"], ["/wallet", "Wallet"], ["/learn", "Learn"], ["/developers", "Developers"]];
 
 function isCluster(v: string | undefined): v is ClusterId {
   return v !== undefined && (CLUSTERS as readonly string[]).includes(v);
@@ -52,6 +53,11 @@ async function start(): Promise<void> {
     caps,
     cluster: isCluster(saved) && available.includes(saved) ? saved : caps.fixtureMode && available.includes("localnet") && !available.includes("mainnet-beta") ? "localnet" : (available[0] ?? "mainnet-beta"),
     go: (path) => {
+      if (site.staticMode) {
+        if (location.hash === "#" + path) render();
+        else location.hash = path;
+        return;
+      }
       history.pushState(null, "", path);
       render();
     },
@@ -78,7 +84,7 @@ async function start(): Promise<void> {
   top.append(h("div", { class: "top-row" }, h("a", { class: "brand", href: "/", "data-link": true, "aria-label": "QSHIFT home" }, mark(), "QSHIFT"), nav, h("div", { class: "top-tools" }, clusterSelect, themeButton)));
 
   function render(): void {
-    const seg = location.pathname.split("/").filter(Boolean);
+    const seg = currentPath().split("/").filter(Boolean);
     const [mod, a, b] = seg;
     for (const link of nav.querySelectorAll("a")) {
       if (link.getAttribute("href") === `/${mod ?? ""}`) link.setAttribute("aria-current", "page");
@@ -125,6 +131,14 @@ async function start(): Promise<void> {
         view = developersView(ctx);
         title = "Developers — QSHIFT";
         break;
+      case "learn":
+        view = learnView(ctx);
+        title = "Learn — QSHIFT";
+        break;
+      case "data-source":
+        view = dataSourceView(ctx);
+        title = "Data source — QSHIFT";
+        break;
       default:
         view = h("div", { class: "page" }, h("h1", { style: "font-size:26px" }, "Page not found"), h("p", { class: "muted", style: "margin-top:10px" }, "That address does not exist on this site. ", h("a", { href: "/", "data-link": true }, "Go to the start page.")));
     }
@@ -145,7 +159,9 @@ async function start(): Promise<void> {
     ctx.go(href);
     main.focus({ preventScroll: true });
   });
-  window.addEventListener("popstate", render);
+  window.addEventListener(site.staticMode ? "hashchange" : "popstate", render);
+  const foot = document.querySelector(".foot");
+  foot?.prepend(h("p", {}, h("a", { href: REPO_URL, rel: "noopener noreferrer", target: "_blank" }, "Source on GitHub"), " · ", h("a", { href: "/learn", "data-link": true }, "Learn"), " · ", h("a", { href: "/data-source", "data-link": true }, "Data source"), " · Apache-2.0"));
   render();
 }
 

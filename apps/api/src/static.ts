@@ -37,10 +37,13 @@ const BROWSER_PACKAGES: Record<string, string> = {
   "@qshift/schemas": "/m/schemas/index.ts",
   "@qshift/rules": "/m/rules/index.ts",
   "@qshift/core": "/m/core/index.ts",
+  "@qshift/protocol-adapters": "/m/protocol-adapters/index.ts",
+  "@qshift/solana-adapters": "/m/solana-adapters/index.ts",
+  "@qshift/tx-planner": "/m/tx-planner/index.ts",
 };
 
 /** Client-side routes that all serve the app shell. */
-const APP_ROUTES = /^\/(scan|migrate|verify|pulse|developers|launch|wallet)(\/[A-Za-z0-9._~-]{1,64}){0,3}\/?$/;
+const APP_ROUTES = /^\/(scan|migrate|verify|pulse|developers|launch|wallet|learn|data-source)(\/[A-Za-z0-9._~-]{1,64}){0,3}\/?$/;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -73,6 +76,9 @@ export function loadStaticAssets(repoRoot: string): StaticAssets {
     ["/m/core/", join(repoRoot, "packages", "core", "src")],
     ["/m/schemas/", join(repoRoot, "packages", "schemas", "src")],
     ["/m/rules/", join(repoRoot, "packages", "rules", "src")],
+    ["/m/protocol-adapters/", join(repoRoot, "packages", "protocol-adapters", "src")],
+    ["/m/solana-adapters/", join(repoRoot, "packages", "solana-adapters", "src")],
+    ["/m/tx-planner/", join(repoRoot, "packages", "tx-planner", "src")],
   ];
   for (const [prefix, dir] of modules) {
     for (const file of walk(dir)) {

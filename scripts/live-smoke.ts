@@ -14,6 +14,8 @@ import { DEFAULT_ENDPOINTS, JsonRpcAdapter } from "@qshift/solana-adapters";
 import type { ClusterId, EvidenceManifest } from "@qshift/schemas";
 
 interface Case {
+  /** Informational: a miss is reported but does not fail the run. */
+  optional?: boolean;
   name: string;
   cluster: ClusterId;
   address: string;
@@ -80,6 +82,21 @@ const CASES: Case[] = [
     },
   },
   {
+    // Address taken from memory of public listings, hence informational until confirmed.
+    optional: true,
+    name: "PayPal USD mint (Token-2022 with extensions)",
+    cluster: "mainnet-beta",
+    address: "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+    expect: (m) => {
+      const p = target(m);
+      if (p?.kind === "mint") console.log(`            extensions=${p.extensions.map((e) => `${e.name}${e.supported ? "" : "(not decoded)"}${e.malformed ? "(malformed)" : ""}`).join(",") || "none"}`);
+      return [
+        ...need(p?.kind === "mint" && p.program === "token-2022", "expected a Token-2022 mint"),
+        ...need(p?.kind === "mint" && p.extensions.length > 0 && p.extensions.every((e) => !e.malformed), "expected extensions that decode cleanly"),
+      ];
+    },
+  },
+  {
     name: "System Program (native)",
     cluster: "mainnet-beta",
     address: PROGRAM_IDS.system,
@@ -111,10 +128,10 @@ for (const c of CASES) {
     const verification = await verifyManifest(JSON.parse(JSON.stringify(m)), { now: () => new Date(), knownCapabilities: allCapabilities() });
     const providerDown = m.report.targetKind === "not-retrieved";
     const problems = providerDown ? [] : [...c.expect(m), ...need(verification.ok, "manifest did not verify by local replay")];
-    const status = providerDown ? "UNREACHABLE" : problems.length ? "FAIL" : "ok";
+    const status = providerDown ? "UNREACHABLE" : problems.length ? (c.optional ? "NOTE" : "FAIL") : "ok";
     if (providerDown) unreachable++;
-    else if (problems.length) failed++;
-    else passed++;
+    else if (problems.length && !c.optional) failed++;
+    else if (!problems.length) passed++;
     console.log(`${status.padEnd(11)} ${c.cluster.padEnd(12)} ${c.name}`);
     console.log(`            kind=${m.report.targetDescription}; label=${m.report.summary.label}; accounts=${m.report.coverage.nodesFetched}; coverage=${m.report.coverage.complete ? "complete" : "incomplete"}; slots=${m.bundle.slotMin}-${m.bundle.slotMax}`);
     console.log(`            rules=${[...new Set(m.report.findings.map((f) => f.ruleId))].sort().join(",")}`);
