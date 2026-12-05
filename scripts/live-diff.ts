@@ -177,16 +177,46 @@ await step("PayPal USD mint", () => diffMint("PayPal USD (Token-2022 with extens
 await step("Token-2022 program", () => diffProgram("Token-2022 program", PROGRAM_IDS.token2022));
 await step("SPL Token program", () => diffProgram("SPL Token program", PROGRAM_IDS.splToken));
 
-// Token accounts and a real, busy wallet, both discovered at run time.
+// Token accounts and real wallets, discovered at run time. First choice: the largest
+// holders of a mint (often refused by public endpoints). Fallback: the role holders
+// named inside the mints themselves (issuer addresses, read from the chain just now)
+// and whatever token accounts those addresses own.
 const owners: string[] = [];
-await step("token accounts", async () => {
-  const accounts = (await largestAccounts("2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo")).slice(0, 6);
+const PYUSD = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+let tokenAccountsCompared = 0;
+await step("token accounts (largest holders)", async () => {
+  const accounts = (await largestAccounts(PYUSD)).slice(0, 6);
   console.log(`accounts    ${accounts.length} largest PayPal USD token accounts (Token-2022, with extensions)`);
   for (const a of accounts) {
     const owner = await diffTokenAccount(a);
     if (owner) owners.push(owner);
+    tokenAccountsCompared++;
   }
 });
+if (tokenAccountsCompared === 0) {
+  await step("token accounts (owned by on-chain role holders)", async () => {
+    const roleHolders = new Set<string>();
+    for (const mint of [PYUSD, USDC]) {
+      const { mine } = await both(mint);
+      if (mine.kind !== "mint") continue;
+      for (const a of [mine.mintAuthority, mine.freezeAuthority, ...mine.extensions.flatMap((e) => e.authorities.map((x) => x.address))]) if (a) roleHolders.add(a);
+    }
+    console.log(`discovery   ${roleHolders.size} role holder(s) named by the USDC and PayPal USD mints`);
+    for (const holder of roleHolders) {
+      owners.push(holder);
+      for (const programId of [PROGRAM_IDS.splToken, PROGRAM_IDS.token2022]) {
+        if (tokenAccountsCompared >= 8) break;
+        const res = await adapter.getTokenAccountsByOwner(holder, programId, { commitment: "finalized", maxBytes: 8192, limit: 4 });
+        for (const { address } of res.accounts) {
+          await diffTokenAccount(address);
+          tokenAccountsCompared++;
+        }
+      }
+    }
+    console.log(`accounts    ${tokenAccountsCompared} token account(s) owned by those role holders compared with the node's decoder`);
+  });
+}
 
 await step("portfolio scan", async () => {
   let best: { owner: string; holdings: number; coverage: boolean; outcome: string; unfetched: number; truncated: boolean } | null = null;
