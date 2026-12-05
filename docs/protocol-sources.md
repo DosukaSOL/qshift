@@ -32,7 +32,7 @@ Proposals, test clusters, experimental repositories and activated production fea
 
 ## Program IDs compiled into the engine
 
-Native programs and loaders, SPL Token, Token-2022, the Associated Token Account program and Metaplex Token Metadata, listed in `packages/core/src/parsers.ts`. The Token-2022 ID was confirmed against the Solana Program documentation on 5 December 2026; the others are long-standing public constants and were not individually re-fetched. No governance, multisig, liquidity or launchpad program ID is included.
+Native programs and loaders, SPL Token, Token-2022, the Associated Token Account program and Metaplex Token Metadata, listed in `packages/core/src/parsers.ts`. The Token-2022 ID was confirmed against the Solana Program documentation on 5 December 2026, and the System, SPL Token and Token-2022 program IDs and the Metaplex metadata program ID were exercised by the live smoke test on the same date. The remaining IDs are long-standing public constants and were not individually re-fetched. No governance, multisig, liquidity or launchpad program ID is included.
 
 ## Commit hashes
 

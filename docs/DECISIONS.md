@@ -25,7 +25,7 @@ Reversible engineering decisions made during the first build, with the reason fo
 ## Assumptions
 
 - Transactions on all three public clusters are signed with Ed25519 only. SIMD-0385 specifies 64-byte Ed25519 signatures.
-- The genesis hashes compiled into `packages/core/src/parsers.ts` are correct. They fail closed if not.
+- The genesis hashes compiled into `packages/core/src/parsers.ts` are correct (mainnet-beta and devnet confirmed live; testnet not). They fail closed if not.
 - An RPC provider returns the full data length in `space` when a data slice is requested.
 - Public RPC endpoints are acceptable defaults for local use.
 
@@ -33,7 +33,7 @@ Reversible engineering decisions made during the first build, with the reason fo
 
 | Blocker | Effect | Unblocked by |
 | --- | --- | --- |
-| No outbound access to Solana RPC from the build shell | No live smoke test | Running the CLI from any networked machine |
+| No outbound access to Solana RPC from the build shell | Live reads run only in CI (six accounts so far) | Running the CLI from any networked machine |
 | No package registry access | No lockfile, no linter, no dependency audit | `pnpm install` online |
 | Recovery-key registry unpublished | Migrate writes, registration lookup, Pulse registry metrics | Official specification, deployment and activation |
 | Ed25519-PoKoS repository unreadable from the build environment | Its licence, commit and API are unverified | Reading the repository directly |

@@ -19,4 +19,7 @@ First build. Read-only.
 - PostgreSQL schema (not yet used by the API).
 
 ### Known limitations
-- Not yet run against a live Solana RPC. No independent security review. See `docs/BUILD_STATUS.md`.
+- Live coverage is a six-account smoke test on mainnet-beta and devnet. No independent security review. See `docs/BUILD_STATUS.md`.
+
+### Fixed
+- Upgradeable programs were reported with incomplete coverage because their program data accounts exceed the per-account byte bound (found by the first live run).

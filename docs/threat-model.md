@@ -15,7 +15,7 @@ There are no user secrets to protect because the system never receives any.
 
 | Threat | Mitigation | Residual risk |
 | --- | --- | --- |
-| **Misleading security labels** | Six fixed labels; PQ labels unreachable in this ruleset; revoked authority never improves a label; "unknown" for anything unread; tests assert no PQ label on any cluster | Wording can still be misread. Decoders are untested against live data |
+| **Misleading security labels** | Six fixed labels; PQ labels unreachable in this ruleset; revoked authority never improves a label; "unknown" for anything unread; tests assert no PQ label on any cluster | Wording can still be misread. Most decoders have only thin live coverage |
 | **RPC poisoning or staleness** | Genesis hash checked against the expected chain; every response field validated; slots recorded; reports say RPC answers are not state proofs | A malicious provider on the right chain can return false account data. Multi-provider comparison is not built |
 | **Malicious account bytes** | Bounds-checked reader; decoders never throw to the caller; text cleaned of control characters and length-capped; 3,000-case fuzz | Decoder logic errors on layouts never seen live |
 | **Dependency cycles and fan-out** | Visited set; depth, node, per-account and total byte bounds; inventory cap | — |

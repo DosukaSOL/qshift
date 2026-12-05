@@ -52,7 +52,7 @@ QSHIFT answers those with reproducible evidence. It does not sell a score, a tok
 
 | Module | What you get now | State |
 | --- | --- | --- |
-| **Scan** | Classification of any address; SPL Token and Token-2022 mints and accounts (26 extension types recognised, others reported as unknown), token multisigs, upgradeable and legacy programs, stake accounts, Metaplex metadata; bounded dependency graph; findings with evidence and limits; partial reports when a provider fails | Implemented, tested on synthetic fixtures; **not yet run against a live RPC** |
+| **Scan** | Classification of any address; SPL Token and Token-2022 mints and accounts (26 extension types recognised, others reported as unknown), token multisigs, upgradeable and legacy programs, stake accounts, Metaplex metadata; bounded dependency graph; findings with evidence and limits; partial reports when a provider fails | Implemented and tested; **smoke-tested live** on mainnet-beta and devnet for mints, metadata, a token multisig and programs. Token-2022 extensions, wallets and stake accounts are tested on synthetic fixtures only |
 | **Verify** | Evidence manifests with a canonical SHA-256 digest; local replay in the browser or CLI; live comparison; tamper and staleness detection | Implemented and tested |
 | **Pulse** | Capability manifest per cluster with cited sources; milestone timeline; registry metrics shown as *not available* (never as zero) | Implemented; indexing waits for the registry |
 | **Migrate** | Read-only plan: authority matrix, preparation steps, optional hygiene, post-quantum steps blocked on protocol capability | Planner implemented and tested; **no transactions, by design** |
@@ -99,9 +99,10 @@ Use your own provider with `--rpc https://…` or `QSHIFT_RPC_URL`. The endpoint
 ### Checks
 
 ```bash
-node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"   # 57 tests
+node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"   # 58 tests
 npx tsc -p tsconfig.json --noEmit                                 # strict typecheck (after pnpm install)
 node scripts/secret-scan.ts                                       # credential tripwire
+node scripts/live-smoke.ts                                        # read-only check against mainnet-beta and devnet
 ```
 
 ## How it works

@@ -2,7 +2,7 @@
 
 **As of:** 5 December 2026 · engine 0.1.0 · ruleset 2026.12.0 · capability manifest 2026-12-05.1
 
-This is the completion report for the first build. It is written to be checked, not to impress. "Tested" means a test in this repository exercises it and passed on the date above; nothing here has been run against a live Solana RPC, and nothing has had an independent security review.
+This is the completion report for the first build. It is written to be checked, not to impress. "Tested" means a test in this repository exercises it and passed on the date above. Live coverage is limited to the six-account smoke test described below, and nothing has had an independent security review.
 
 ## Environment the build ran in
 
@@ -12,32 +12,55 @@ This is the completion report for the first build. It is written to be checked, 
 | Toolchain | Node 22.23.5, TypeScript 7.0.2 (typecheck), pnpm 10.28.0, PostgreSQL 16.15, Chromium via Playwright 1.63 |
 | Package installs | **Not possible** (no registry access). The product therefore has zero runtime dependencies and runs TypeScript with Node's built-in type stripping. |
 | Outbound network from the build shell | **Blocked** for Solana RPC and GitHub. Public pages were read through a separate fetch tool. |
-| Consequence | Live RPC smoke tests could not be run. Every scan test uses synthetic fixtures. |
+| Consequence | Live RPC reads could not be made from the build shell. They were run instead on GitHub Actions, which has network access (`scripts/live-smoke.ts`). |
 
 ## Verification run
 
 | Command | Result |
 | --- | --- |
-| `node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"` | 57 tests, 57 passed, 0 failed |
+| `node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"` | 58 tests, 58 passed, 0 failed (locally and on GitHub Actions) |
 | `tsc -p tsconfig.json --noEmit` (strict; TypeScript 7.0.2 and 6.0.3) | 0 errors |
 | `node scripts/secret-scan.ts` | nothing found |
 | `psql -f infra/migrations/0001_init.sql` on PostgreSQL 16 | applied cleanly, 16 tables |
 | Browser pass (Chromium, 1360×900 and 390×844, light and dark) over home, scan report, wallet, verify, migrate, pulse, launch, developers and an invalid-input case | no console errors, no failed requests, no horizontal overflow |
 
-| GitHub Actions `ci` on the pushed commit | tests, secret scan and typecheck — see the Actions tab for the latest run |
+| GitHub Actions `ci` / `check` on commit `247e8f0` | tests, secret scan and typecheck passed |
+| GitHub Actions `ci` / `live-smoke` on commit `247e8f0` (5 Dec 2026) | 6 of 6 expectations met against public RPC — see below |
 
 Not run: lint (no linter installed), `pnpm audit` / dependency scan (no registry access from the build shell; there are no runtime dependencies), automated accessibility audit (axe is not installed), load tests.
+
+## Live smoke test
+
+`scripts/live-smoke.ts` scans long-standing public accounts through the public RPC endpoints, checks the result against public facts, and verifies each manifest by local replay. Result of the run on commit `247e8f0`:
+
+| Cluster | Account | Engine reported | Expectation |
+| --- | --- | --- | --- |
+| mainnet-beta | USDC mint | SPL Token mint, 6 decimals, active mint and freeze authority, a token multisig in the graph, Metaplex metadata resolved, 16 accounts, coverage complete | met |
+| mainnet-beta | Wrapped SOL mint | Mint, 9 decimals, no mint or freeze authority, metadata resolved | met |
+| mainnet-beta | SPL Token program | Upgradeable loader, upgrade authority removed | met |
+| mainnet-beta | Token-2022 program | Upgradeable loader, upgrade authority is an off-curve address (label: unknown) | met |
+| mainnet-beta | System Program | Native program | met |
+| devnet | SPL Token program | Upgradeable loader, upgrade authority removed | met |
+
+What this establishes: the genesis hashes for mainnet-beta and devnet are right, the RPC adapter works against a real provider, PDA derivation finds real metadata accounts, and the mint, multisig, metadata and loader decoders agree with public facts for these accounts.
+
+What it does not establish: Token-2022 mints with extensions, token accounts, wallet inventory and stake accounts have **not** been read live. Testnet has not been read. Six accounts are a smoke test, not a differential test against the official SDKs.
+
+The first live run found two things, both fixed in `247e8f0`:
+
+1. **Defect:** every upgradeable program was reported with incomplete coverage, because real program data accounts are far larger than the per-account byte bound. Only their 45-byte header is read, so truncation there no longer counts. A regression test covers it.
+2. **Wrong assumption in the test, not the engine:** the SPL Token program on mainnet now sits under the upgradeable loader with no upgrade authority, not under BPF loader 2. The engine reported what the chain says.
 
 ## Modules
 
 Status words: **implemented and tested** / **implemented, untested** / **partial** / **blocked** / **not started**.
 
-### Scan — implemented and tested on fixtures; untested against live RPC
+### Scan — implemented and tested; live smoke test passed for a subset
 
 - `packages/core/src/parsers.ts` — SPL Token mint, token account, multisig; Token-2022 TLV with 26 recognised extension types (15 decoded for authorities and fields, 11 recognised as flags); upgradeable loader (program, program data, buffer); BPF loader 1 and 2; stake accounts; Metaplex metadata; system accounts with on-curve / off-curve classification.
 - `packages/core/src/acquire.ts` — bounded breadth-first acquisition, wallet token inventory, optional stake inventory, slot-drift recording, partial results on provider failure.
 - `packages/core/src/evaluate.ts`, `packages/rules/src/index.ts` — 31 versioned rules, deterministic output.
-- `packages/solana-adapters/src/index.ts` — JSON-RPC adapter. **Tested only against stubbed responses.**
+- `packages/solana-adapters/src/index.ts` — JSON-RPC adapter. Tested against stubbed responses and, in the live smoke test, against the public mainnet-beta and devnet endpoints. `getTokenAccountsByOwner` and `getProgramAccounts` have **not** been exercised live.
 - Acceptance criteria from the handoff, each covered by a test in `packages/core/test/scan.test.ts`: revoked and active authorities; Token-2022 permanent delegate discovered; malformed accounts do not crash (plus a 3,000-case fuzz); failed RPC gives a partial report; clusters stay isolated; identical inputs give identical reports; no signer prompt (source scan for signing and sending code).
 
 Known gaps: Loader v4 is reported as unknown. `ConfidentialMintBurn` (extension 24) is reported as not decoded. Governance and multisig programs (Squads, SPL Governance), liquidity pools, vesting and launchpad adapters are **not started**: program-controlled authorities are reported as "program-controlled, controller unknown". Compressed assets, NFTs beyond the Metaplex metadata account, historical snapshot comparison, watchlists and share images are **not started**.
@@ -101,8 +124,8 @@ Known gaps: Loader v4 is reported as unknown. `ConfidentialMintBurn` (extension 
 
 ## Known defects and limitations
 
-1. **Never run against a live cluster.** Layout decoders follow the published layouts and pass self-consistent fixtures, but the fixtures were written by the same author as the decoders. They have not been differentially tested against the official SDKs. Treat live output as unverified until the first smoke test.
-2. Genesis hashes for mainnet-beta, devnet and testnet are compiled in from public knowledge and were not re-fetched here. A wrong value fails closed (`cluster-mismatch`), it cannot mislabel a cluster.
+1. **Thin live coverage.** Six accounts have been read live. The Token-2022 extension decoders, token-account decoder, stake decoder and wallet inventory pass self-consistent fixtures written by the same author as the decoders, and have not been differentially tested against the official SDKs. Treat their live output as unverified.
+2. The testnet genesis hash is compiled in from public knowledge and has not been checked live (mainnet-beta and devnet have). A wrong value fails closed (`cluster-mismatch`); it cannot mislabel a cluster.
 3. Lamport balances above 2^53 (about 9 million SOL) lose precision when a JSON-RPC response is parsed.
 4. No `pnpm-lock.yaml`: it cannot be generated without registry access. The two dev dependencies (TypeScript 6.0.3, Node types 26.6.3) are pinned to exact versions in `package.json` and in CI, but their integrity hashes are not locked until someone runs `pnpm install` online.
 5. Serving the web app relies on Node's `stripTypeScriptTypes`, which prints an experimental warning. A bundling step is the long-term answer.
@@ -113,7 +136,7 @@ Known gaps: Loader v4 is reported as unknown. `ConfidentialMintBurn` (extension 
 
 | Need | Why |
 | --- | --- |
-| An RPC provider endpoint (or confirmation that public endpoints are acceptable) | First live smoke test and any hosted deployment |
+| An RPC provider endpoint (or confirmation that public endpoints are acceptable) | Any hosted deployment; wider live testing without public rate limits |
 | Licence decision | Apache-2.0 is proposed; nothing is published until confirmed |
 | Trademark and naming check | Not done |
 | Independent security reviewer | Required before any write-capable feature; a human requirement |
@@ -127,7 +150,7 @@ Known gaps: Loader v4 is reported as unknown. `ConfidentialMintBurn` (extension 
 
 ## Next highest-value tasks
 
-1. Run the CLI against mainnet and devnet for a set of well-known mints, wallets and programs, and compare with the official explorer and SDK output (differential test). Record real account bytes as fixtures.
+1. Widen live coverage: Token-2022 mints with extensions, token accounts, wallets and stake accounts; compare with the official explorer and SDK output (differential test) and record real account bytes as fixtures.
 2. Generate the lockfile and let CI run.
 3. Wire PostgreSQL persistence for manifests and add async scan jobs.
 4. Add verified parsers for the common multisig and governance programs, so program-controlled authorities resolve to their signers.
