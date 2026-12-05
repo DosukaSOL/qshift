@@ -100,7 +100,7 @@ Use your own provider with `--rpc https://…` or `QSHIFT_RPC_URL`. The endpoint
 
 ```bash
 node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"   # 57 tests
-npx tsc -p tsconfig.json --noEmit                                 # strict typecheck
+npx tsc -p tsconfig.json --noEmit                                 # strict typecheck (after pnpm install)
 node scripts/secret-scan.ts                                       # credential tripwire
 ```
 

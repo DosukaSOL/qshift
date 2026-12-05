@@ -19,12 +19,14 @@ This is the completion report for the first build. It is written to be checked, 
 | Command | Result |
 | --- | --- |
 | `node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"` | 57 tests, 57 passed, 0 failed |
-| `tsc -p tsconfig.json --noEmit` (strict, TypeScript 7.0.2) | 0 errors |
+| `tsc -p tsconfig.json --noEmit` (strict; TypeScript 7.0.2 and 6.0.3) | 0 errors |
 | `node scripts/secret-scan.ts` | nothing found |
 | `psql -f infra/migrations/0001_init.sql` on PostgreSQL 16 | applied cleanly, 16 tables |
 | Browser pass (Chromium, 1360×900 and 390×844, light and dark) over home, scan report, wallet, verify, migrate, pulse, launch, developers and an invalid-input case | no console errors, no failed requests, no horizontal overflow |
 
-Not run: lint (no linter installed), `pnpm audit` / dependency scan (no registry access; there are no runtime dependencies), automated accessibility audit (axe is not installed), load tests, CI (the workflow file has never executed).
+| GitHub Actions `ci` on the pushed commit | tests, secret scan and typecheck — see the Actions tab for the latest run |
+
+Not run: lint (no linter installed), `pnpm audit` / dependency scan (no registry access from the build shell; there are no runtime dependencies), automated accessibility audit (axe is not installed), load tests.
 
 ## Modules
 
@@ -88,7 +90,7 @@ Known gaps: Loader v4 is reported as unknown. `ConfidentialMintBurn` (extension 
 ### Infrastructure and operations — partial
 
 - `infra/migrations/0001_init.sql` — applied on PostgreSQL 16 in this build; not used by the running API.
-- `infra/docker-compose.yml`, `.github/workflows/ci.yml` — **untested** (never executed).
+- `infra/docker-compose.yml` — **untested** (never executed). `.github/workflows/ci.yml` runs on GitHub.
 - **Not started:** metrics and tracing, status page, backups and restore test, runbook, SBOM, release signing, load tests.
 
 ## Actual versus demo data
@@ -102,7 +104,7 @@ Known gaps: Loader v4 is reported as unknown. `ConfidentialMintBurn` (extension 
 1. **Never run against a live cluster.** Layout decoders follow the published layouts and pass self-consistent fixtures, but the fixtures were written by the same author as the decoders. They have not been differentially tested against the official SDKs. Treat live output as unverified until the first smoke test.
 2. Genesis hashes for mainnet-beta, devnet and testnet are compiled in from public knowledge and were not re-fetched here. A wrong value fails closed (`cluster-mismatch`), it cannot mislabel a cluster.
 3. Lamport balances above 2^53 (about 9 million SOL) lose precision when a JSON-RPC response is parsed.
-4. No `pnpm-lock.yaml`: it cannot be generated without registry access. The two dev dependencies (TypeScript, Node types) are unpinned until someone runs `pnpm install` online.
+4. No `pnpm-lock.yaml`: it cannot be generated without registry access. The two dev dependencies (TypeScript 6.0.3, Node types 26.6.3) are pinned to exact versions in `package.json` and in CI, but their integrity hashes are not locked until someone runs `pnpm install` online.
 5. Serving the web app relies on Node's `stripTypeScriptTypes`, which prints an experimental warning. A bundling step is the long-term answer.
 6. Rate limiting and the report store are per-process and in memory.
 7. Wallet inventory stake discovery uses `getProgramAccounts`, which many public providers refuse; the failure is recorded as incomplete coverage.

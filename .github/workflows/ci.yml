@@ -23,11 +23,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Link workspace (no install scripts are run)
+      - name: Install the type checker (exact versions, no install scripts)
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund typescript@6.0.3 @types/node@26.6.3
+      - name: Link workspace
         run: node scripts/link-workspace.mjs
       - name: Tests
         run: node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"
       - name: Secret scan
         run: node scripts/secret-scan.ts
       - name: Typecheck
-        run: npx --yes -p typescript@5.9.3 -p @types/node@22 tsc -p tsconfig.json --noEmit
+        run: npx tsc -p tsconfig.json --noEmit
