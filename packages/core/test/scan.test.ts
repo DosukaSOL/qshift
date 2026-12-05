@@ -198,6 +198,16 @@ test("account data beyond the byte bound is marked truncated", async () => {
   assert.equal(m.report.coverage.complete, false);
 });
 
+test("a program data account cut off after its header does not make coverage incomplete", async () => {
+  // Found by the first live run: real program data accounts are far larger than the byte bound.
+  const m = await run(a.frozenProgram!, {}, { maxAccountBytes: 60 });
+  const pd = m.bundle.snapshots.find((s) => s.address === a.frozenProgramData)!;
+  assert.equal(pd.dataTruncated, true);
+  assert.deepEqual(m.report.coverage.truncatedAccounts, []);
+  assert.equal(m.report.coverage.complete, true);
+  assert.ok(rules(m).includes("QS-PRG-002"));
+});
+
 test("no label claims PQ authorization or recovery registration on any cluster", async () => {
   for (const c of allCapabilities()) {
     for (const f of Object.values(c.features)) assert.equal(f.enabled, false);

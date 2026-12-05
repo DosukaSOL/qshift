@@ -55,10 +55,16 @@ const CASES: Case[] = [
     },
   },
   {
-    name: "SPL Token program (non-upgradeable loader)",
+    // The first live run (5 Dec 2026) showed this program now sits under the upgradeable
+    // loader with no upgrade authority, not under BPF loader 2 as older references say.
+    name: "SPL Token program (code cannot be replaced)",
     cluster: "mainnet-beta",
     address: PROGRAM_IDS.splToken,
-    expect: (m) => [...need(m.report.targetKind === "program", "expected a program"), ...need(has(m, "QS-PRG-003"), "expected a non-upgradeable loader")],
+    expect: (m) => [
+      ...need(m.report.targetKind === "program", "expected a program"),
+      ...need(has(m, "QS-PRG-002") || has(m, "QS-PRG-003"), "expected no upgrade authority"),
+      ...need(m.report.coverage.complete, "expected complete coverage"),
+    ],
   },
   {
     name: "Token-2022 program (upgradeable loader)",
@@ -69,6 +75,7 @@ const CASES: Case[] = [
       return [
         ...need(p?.kind === "program" && p.loader === "upgradeable", "expected a program under the upgradeable loader"),
         ...need(has(m, "QS-PRG-001") || has(m, "QS-PRG-002"), "expected the upgrade authority to be resolved"),
+        ...need(m.report.coverage.truncatedAccounts.length === 0, "program data header should not count as truncated"),
       ];
     },
   },

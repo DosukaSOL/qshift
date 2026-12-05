@@ -175,7 +175,10 @@ export function evaluate(bundle: SnapshotBundle, capability: ClusterCapability):
   const unsupportedParsers: Coverage["unsupportedParsers"] = [];
   const truncatedAccounts: string[] = [];
   for (const [address, node] of nodes) {
-    if (node.snapshot?.dataTruncated) truncatedAccounts.push(address);
+    // Program data and buffer accounts hold the program's code after a short header.
+    // Only the header is interpreted, so cutting off the code loses nothing.
+    const headerOnly = node.parsed?.kind === "program-data" || node.parsed?.kind === "program-buffer";
+    if (node.snapshot?.dataTruncated && !headerOnly) truncatedAccounts.push(address);
     if (node.parsed?.kind === "unknown" && node.parsed.reason !== "uninitialized") {
       unsupportedParsers.push({ address, owner: node.snapshot?.owner ?? null, detail: node.parsed.detail });
     }
