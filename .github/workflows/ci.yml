@@ -60,3 +60,28 @@ jobs:
           code=$?
           if [ "$code" = "3" ]; then echo "::warning::RPC provider unreachable or rate limited; nothing was verified"; exit 0; fi
           exit $code
+
+  # Decodes real mainnet accounts twice (QSHIFT's parsers vs the RPC node's own
+  # "jsonParsed" decoder) and compares the fields; then scans a real, busy wallet
+  # found at run time. Read-only. A mismatch (exit 1) fails the workflow; an
+  # unreachable provider (exit 3) does not.
+  live-differential:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Link workspace
+        run: node scripts/link-workspace.mjs
+      - name: Differential validation against the node's decoder
+        run: |
+          set +e
+          node scripts/live-diff.ts
+          code=$?
+          if [ "$code" = "3" ]; then echo "::warning::RPC provider unreachable; nothing was compared"; exit 0; fi
+          exit $code
