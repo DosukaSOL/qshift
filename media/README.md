@@ -18,3 +18,7 @@ The finished video lives in the owner's Higgsfield media library and is not comm
 ## Thread graphics — `thread/`
 
 `graphics.html` holds eight 1600×900 cards; the PNGs next to it are screenshots of them. `THREAD.md` is the thread text, one post per graphic. The live-test numbers on card 8 are dated; refresh them from the latest CI run before reuse.
+
+## Article graphics — `article/`
+
+`graphics.html` holds the cover banner (2000×800, 5:2) and one in-article graphic (1600×900) for the long-form article "QSHIFT is ready. The moment it becomes necessary is coming."; the PNGs next to it are screenshots of them.
