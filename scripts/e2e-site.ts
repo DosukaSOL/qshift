@@ -56,7 +56,7 @@ if (live) {
   mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"; // USDC
   wallet = "";
   mintText = /SPL Token mint/;
-  adminText = /Mint authority is active/;
+  adminText = /More of this token can be created/;
 } else {
   const fx = await import("@qshift/test-fixtures");
   const core = await import("@qshift/core");
@@ -65,7 +65,7 @@ if (live) {
   mint = world.a.mintT22!;
   wallet = world.a.alice!;
   mintText = /Token-2022 mint/;
-  adminText = /permanent delegate can move or burn/i;
+  adminText = /move or burn holders’ tokens/i;
   const ui = (a: import("@qshift/core").RpcAccount | null) => (a === null ? null : { owner: a.owner, executable: a.executable, lamports: Number(a.lamports), data: [Buffer.from(a.data).toString("base64"), "base64"], space: a.space, rentEpoch: 0 });
   // Test harness only: synthetic accounts answered under the real mainnet genesis hash so the
   // site's chain-identity check passes. Nothing here is shipped in the website.
@@ -122,9 +122,10 @@ try {
   // Home
   const d = await open({ width: 1360, height: 900 });
   await d.page.goto(base, { waitUntil: "networkidle" });
-  check(/See who can sign for it/.test(await text(d.page)), "home renders in static mode");
+  check(/Is your Solana wallet ready/.test(await text(d.page)), "home renders in static mode");
   check((await d.page.getAttribute("html", "data-mode")) === "static", "page is the static build");
-  check(/Runs entirely in your browser/.test(await text(d.page)), "home says it runs in the browser");
+  check(/runs entirely in your browser/.test(await text(d.page)), "home says it runs in the browser");
+  check((await d.page.locator("nav.modules a").count()) <= 4, "navigation has at most four choices");
   await d.page.screenshot({ path: join(shots, "home.png") });
 
   // Light / dark switch: both themes apply, and the choice survives a reload.
@@ -144,12 +145,12 @@ try {
   // Invalid input is explained, not scanned.
   await d.page.fill("input.addr", "BONK");
   await d.page.keyboard.press("Enter");
-  check(/not a Solana address/.test(await text(d.page)), "a name or ticker is refused with an explanation");
+  check(/doesn’t look like a Solana address/.test(await text(d.page)), "a name or ticker is refused with an explanation");
 
   // Scan
   await d.page.goto(`${base}#/scan/mainnet-beta/${mint}`, { waitUntil: "domcontentloaded" });
   const outcome = await Promise.race([
-    d.page.waitForSelector(".report-head", { timeout: 60_000 }).then(() => "report" as const),
+    d.page.waitForSelector(".verdict", { timeout: 60_000 }).then(() => "report" as const),
     d.page.waitForSelector(".callout.bad", { timeout: 60_000 }).then(() => "error" as const),
   ]).catch(() => "timeout" as const);
   if (outcome !== "report") {
@@ -166,13 +167,15 @@ try {
     check(false, `scan completes (${outcome}): ${msg}`);
   } else {
     const t = await text(d.page);
-    check(mintText.test(t), "report identifies the kind of account");
-    check(adminText.test(t), "report lists the expected admin control");
-    check(/In short/.test(t) && /Nothing here calls for action/.test(t), "report has a plain-language summary");
-    check(/Classical authorization observed|Mixed dependencies/.test(t), "report shows a status label");
-    await d.page.locator("tr.selectable").first().click();
-    check(/What you can do/.test(await text(d.page)), "evidence drawer opens");
+    check(/Can more be created\?/.test(t) && /Do I need to migrate\?/.test(t), "the answer comes first, as plain questions");
+    check(adminText.test(t), "the main thing to know is stated in plain words");
+    check(!/Classical authorization|QS-[A-Z]+-\d/.test(t), "no jargon before the technical section is opened");
+    check((await d.page.locator(".verdict .status-icon").count()) === 1 && (await d.page.locator(".answer .status-icon").count()) >= 3, "status symbols are shown with every answer");
     await d.page.screenshot({ path: join(shots, "report.png") });
+    await d.page.locator(".notes button").first().click();
+    const t2 = await text(d.page);
+    check(/What you can do/.test(t2) && mintText.test(t2), "“See the evidence” opens the technical details at that finding");
+    check(/Classical authorization observed|Mixed dependencies|Unknown/.test(t2), "the technical section shows the status label");
     await d.page.screenshot({ path: join(shots, "report-full.png"), fullPage: true });
 
     // Verify, from the report
@@ -192,7 +195,7 @@ try {
   }
 
   // Informational pages
-  for (const [route, expect] of [["learn", /in plain words/], ["pulse", /Milestones/], ["developers", /engine runs in your browser/], ["wallet", /Signing is off/], ["data-source", /has no server/]] as const) {
+  for (const [route, expect] of [["learn", /in plain words/], ["pulse", /Milestones/], ["advanced", /Advanced tools/], ["developers", /engine runs in your browser/], ["wallet", /Signing is off/], ["data-source", /has no server/]] as const) {
     await d.page.goto(`${base}#/${route}`, { waitUntil: "networkidle" });
     check(expect.test(await text(d.page)), `${route} page renders`);
     if (route === "learn" || route === "pulse") await d.page.screenshot({ path: join(shots, `${route}.png`), fullPage: true });
@@ -219,10 +222,15 @@ try {
   const m = await open({ width: 390, height: 844 }, "dark");
   for (const route of ["", "#/learn", wallet ? `#/wallet/mainnet-beta/${wallet}` : `#/scan/mainnet-beta/${mint}`]) {
     await m.page.goto(base + route, { waitUntil: "networkidle" });
-    if (route.includes("mainnet")) await m.page.waitForSelector(".report-head, .callout.bad", { timeout: 60_000 }).catch(() => {});
+    if (route.includes("mainnet")) await m.page.waitForSelector(".verdict, .callout.bad", { timeout: 60_000 }).catch(() => {});
     check((await overflow(m.page)) <= 1, `no sideways scrolling on a phone: ${route || "home"}`);
   }
-  if (wallet) check(/Holdings \(watch-only\)/.test(await text(m.page)), "wallet view lists holdings");
+  if (wallet) {
+    const wt = await text(m.page);
+    check(/Do I need to migrate now\?/.test(wt) && /Is anything wrong right now\?/.test(wt) && /What it holds/.test(wt), "a wallet gets direct answers and its holdings");
+  }
+  const anim = await m.page.evaluate(() => getComputedStyle(document.body, "::before").animationName);
+  check(anim === "drift-a", "background animation is running");
   await m.page.screenshot({ path: join(shots, "phone.png"), fullPage: true });
   await m.ctx.close();
 

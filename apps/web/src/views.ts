@@ -14,8 +14,9 @@ import type {
   ScanReport,
   VerificationResult,
 } from "@qshift/schemas";
-import { addr, api, clear, copyButton, downloadJson, errorBox, h, labelChip, looksLikeAddress, severity, shareUrl, short, site, table, units } from "./dom.ts";
+import { STATUS_WORD, addr, api, clear, copyButton, downloadJson, errorBox, h, labelChip, looksLikeAddress, severity, shareUrl, short, site, statusIcon, table, units } from "./dom.ts";
 import { REPO_URL, exampleLinks, faq } from "./info.ts";
+import { plainSummary } from "./plain.ts";
 
 export interface Source { id: string; title: string; publisher: string; url: string; published: string | null; verification: string }
 export interface Milestone { date: string; kind: "done" | "target"; title: string; who: string | null; sourceIds: string[]; note: string | null }
@@ -74,14 +75,14 @@ function sourceLinks(ctx: Ctx, ids: string[]): HTMLElement {
 }
 
 export function searchForm(ctx: Ctx, opts: { base?: string; placeholder?: string; button?: string; value?: string } = {}): HTMLElement {
-  const input = h("input", { type: "text", class: "addr", name: "q", autocomplete: "off", spellcheck: "false", autocapitalize: "off", placeholder: opts.placeholder ?? "Paste a Solana address: mint, wallet, token account or program", "aria-label": "Solana address", value: opts.value ?? "" });
+  const input = h("input", { type: "text", class: "addr", name: "q", autocomplete: "off", spellcheck: "false", autocapitalize: "off", placeholder: opts.placeholder ?? "Paste a Solana wallet or token address", "aria-label": "Solana address", value: opts.value ?? "" });
   const problem = h("p", { class: "hint", role: "alert" });
-  const form = h("form", { class: "search", role: "search", novalidate: true }, input, h("button", { class: "primary", type: "submit" }, opts.button ?? "Scan"));
+  const form = h("form", { class: "search", role: "search", novalidate: true }, input, h("button", { class: "primary", type: "submit" }, opts.button ?? "Check"));
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const value = input.value.trim();
     if (!looksLikeAddress(value)) {
-      problem.textContent = "That is not a Solana address. Addresses are 32–44 base58 characters. QSHIFT does not search by name or ticker, because names are not proof of identity.";
+      problem.textContent = "That doesn’t look like a Solana address. Paste the long string of letters and numbers (32–44 characters). Names and tickers don’t work here, because anyone can copy a name.";
       input.setAttribute("aria-invalid", "true");
       input.focus();
       return;
@@ -101,36 +102,27 @@ function capabilityTable(ctx: Ctx, cap: ClusterCapability): HTMLElement {
 // --- Home -----------------------------------------------------------------------------
 
 export function homeView(ctx: Ctx): HTMLElement {
-  const cap = ctx.caps.capabilities.find((c) => c.cluster === ctx.cluster) ?? ctx.caps.capabilities[0]!;
-  const modules: [string, string, string][] = [
-    ["/scan", "Scan", "Every role on a mint, wallet or program, who holds it and how it is authorized."],
-    ["/verify", "Verify", "Replay a report from its own evidence, in your browser, and compare it with live state."],
-    ["/migrate", "Migrate", "A read-only plan: what to prepare now and what waits for the native registry."],
-    ["/pulse", "Pulse", "Protocol milestones and capability state, with sources and dates."],
-    ["/launch", "Launch", "Check a token configuration before you create it. Dry run only."],
-    ["/wallet", "Wallet", "Watch-only inventory of an address. No keys, no signing."],
-    ["/learn", "Learn", "The post-quantum transition in plain words, and what every term means."],
-    ["/developers", "Developers", "API, CLI, rule set and the open-source engine."],
-  ];
+  const fact = (tone: "ok" | "wait", title: string, text: string) => h("li", {}, statusIcon(tone), h("div", {}, h("strong", {}, title), h("p", {}, text)));
   return page(
     h("div", { class: "hero" },
-      h("h1", {}, "See who can sign for it, and what the post-quantum transition changes."),
-      h("p", { class: "lede" }, "Paste any Solana address. QSHIFT reads the chain, lists every authority behind it with the evidence, and tells you plainly what is known, what is not, and what you can do today. No wallet connection. Nothing to sign."),
+      h("h1", {}, "Is your Solana wallet ready for quantum computers?"),
+      h("p", { class: "lede" }, "Paste a wallet or token address and get a plain answer in seconds: is anything wrong, do you need to migrate, and what to do. Free. No wallet connection. Nothing to sign."),
       searchForm(ctx),
       exampleLinks(ctx),
-      ctx.caps.fixtureMode ? h("p", { class: "hint" }, "Fixture mode is on. Choose the localnet cluster and open a synthetic example under Scan.") : null,
-      site.staticMode ? h("p", { class: "hint" }, "Runs entirely in your browser. No account, no install, no server in between. ", h("a", { href: "/data-source", "data-link": true }, "Where the data comes from")) : null,
+      ctx.caps.fixtureMode ? h("p", { class: "hint" }, "Fixture mode is on. Choose the localnet network and open a synthetic example under Check.") : null,
     ),
+    h("section", { class: "block" }, h("h2", {}, "The short version, today"),
+      h("ul", { class: "facts" },
+        fact("ok", "You don’t need to do anything right now", "That is the Solana Foundation’s own guidance. Nobody needs to move funds."),
+        fact("wait", "Wallet protection is planned for early 2027", "Solana plans a way to add a quantum-proof backup key to your existing wallet. It isn’t live yet."),
+        fact("wait", "The network itself upgrades by the end of 2027", "That part happens behind the scenes. You won’t have to do anything for it.")),
+      h("p", { class: "small muted", style: "margin-top:10px" }, h("a", { href: "/pulse", "data-link": true }, "See the timeline and sources"), " · These are plans stated by Solana’s developers, not promises.")),
     block("How it works", null, h("ol", { class: "steps" },
-      h("li", {}, h("h3", {}, "Paste an address"), h("p", { class: "muted small" }, "A token, a wallet, a token account or a program. Public addresses only; names and tickers are not accepted because they prove nothing.")),
-      h("li", {}, h("h3", {}, "See who controls it"), h("p", { class: "muted small" }, "Every authority behind it, what each one can do today, and how each is authorized — with the exact account field as evidence.")),
-      h("li", {}, h("h3", {}, "Check it yourself"), h("p", { class: "muted small" }, "Download the evidence and replay the public rules in your browser. Same input, same answer, for anyone.")))),
-    block(`Where ${cap.cluster} stands`, `capability manifest ${cap.manifestVersion}, sources checked ${cap.sourcesVerifiedAt}`,
-      h("p", { class: "muted" }, `Transactions on this cluster are signed with ${cap.transactionSignatureSchemes.join(", ")}. Nothing below is enabled in QSHIFT until it is activated on-chain and independently verified. Asset owners are not being asked to move funds.`),
-      capabilityTable(ctx, cap)),
-    block("What you can do here", null,
-      h("div", { class: "cols" }, modules.map(([href, name, text]) => h("a", { class: "panel", href, "data-link": true, style: "text-decoration:none;color:inherit" }, h("h3", {}, name), h("p", { class: "muted small", style: "margin:6px 0 0" }, text))))),
-    block("Common questions", null, faq(ctx), h("p", { style: "margin-top:12px" }, h("a", { href: "/learn", "data-link": true }, "Read the plain-language guide"), " · ", h("a", { href: REPO_URL, rel: "noopener noreferrer", target: "_blank" }, "Source code on GitHub"))),
+      h("li", {}, h("h3", {}, "Paste an address"), h("p", { class: "muted small" }, "Your wallet’s public address, or a token’s. Never your seed phrase.")),
+      h("li", {}, h("h3", {}, "Get a plain answer"), h("p", { class: "muted small" }, "A green check, an amber warning or a red alert, with one sentence on what it means and what to do.")),
+      h("li", {}, h("h3", {}, "Dig deeper if you want"), h("p", { class: "muted small" }, "Every answer has its evidence underneath, for people who like to check.")))),
+    block("Common questions", null, faq(ctx), h("p", { style: "margin-top:12px" }, h("a", { href: "/learn", "data-link": true }, "Read the plain-language guide"), " · ", h("a", { href: "/advanced", "data-link": true }, "Advanced tools"), " · ", h("a", { href: REPO_URL, rel: "noopener noreferrer", target: "_blank" }, "Source code"))),
+    site.staticMode ? h("p", { class: "small muted", style: "margin-top:18px" }, "QSHIFT runs entirely in your browser: no account, no install, no server in between. ", h("a", { href: "/data-source", "data-link": true }, "Where the data comes from")) : null,
   );
 }
 
@@ -205,8 +197,14 @@ function renderReport(ctx: Ctx, res: ScanResponse, mode: "scan" | "wallet"): HTM
   const m = res.manifest;
   const r = m.report;
   const cluster = r.cluster;
+  const cap = ctx.caps.capabilities.find((c) => c.cluster === cluster);
+  const registryLive = !!cap && cap.features.recoveryKeyRegistry.enabled && cap.features.recoveryKeyRegistry.state === "activated-verified";
+  const plain = plainSummary(r, registryLive);
+
+  // ---- technical report (collapsed by default) ----
   const drawerSlot = h("div", {});
   let selectedRow: HTMLElement | null = null;
+  const rows = new Map<string, HTMLElement>();
   const select = (f: Finding, row: HTMLElement) => {
     selectedRow?.removeAttribute("aria-selected");
     selectedRow = row;
@@ -214,7 +212,7 @@ function renderReport(ctx: Ctx, res: ScanResponse, mode: "scan" | "wallet"): HTM
     clear(drawerSlot);
     const drawer = evidenceDrawer(f, cluster);
     drawerSlot.append(drawer);
-    if (window.matchMedia("(max-width: 980px)").matches) drawer.scrollIntoView({ block: "nearest" });
+    drawer.scrollIntoView({ block: "nearest" });
   };
   drawerSlot.append(evidenceDrawer(null, cluster));
   const findingRow = (f: Finding, cells: (Node | string)[]): HTMLTableRowElement => {
@@ -226,89 +224,114 @@ function renderReport(ctx: Ctx, res: ScanResponse, mode: "scan" | "wallet"): HTM
         select(f, row);
       }
     });
+    rows.set(f.id, row);
     return row;
   };
-
   const crypto = r.findings.filter((f) => f.dimension === "cryptographic-transition");
   const admin = r.findings.filter((f) => f.dimension === "admin-control");
   const cov = r.findings.filter((f) => f.dimension === "coverage");
-  const head = h("div", { class: "report-head" },
-    h("div", { class: "kind" }, r.targetDescription),
-    h("div", { class: "target" }, r.target, " ", copyButton(r.target)),
-    h("div", { class: "summary" }, labelChip(r.summary.label), h("p", {}, r.summary.text.replace(/^[^.]+\.\s*/, ""))),
-    h("div", { class: "meta" },
-      h("span", {}, "Cluster ", h("b", {}, cluster)),
-      h("span", {}, "Slots ", h("b", {}, r.coverage.slotMin === null ? "unknown" : r.coverage.slotMin === r.coverage.slotMax ? String(r.coverage.slotMin) : `${r.coverage.slotMin}–${r.coverage.slotMax}`), ` (${m.bundle.commitment})`),
-      h("span", {}, "Read ", h("b", {}, new Date(m.createdAt).toLocaleString())),
-      h("span", {}, "Coverage ", h("b", {}, r.coverage.complete ? "complete within bounds" : "incomplete")),
-      h("span", {}, "Ruleset ", h("b", {}, r.engine.ruleset))),
-    h("div", { class: "actions" },
-      h("button", { type: "button", onclick: () => downloadJson(`qshift-${short(r.target).replace("…", "-")}-${m.digest.value.slice(0, 8)}.json`, m) }, "Download evidence (JSON)"),
-      h("a", { class: "btn", href: `/verify/${m.digest.value}`, "data-link": true }, "Verify this report"),
-      h("a", { class: "btn", href: `/migrate/${cluster}/${r.target}`, "data-link": true }, "Plan migration"),
-      copyButton(shareUrl(`/scan/${cluster}/${r.target}`), "Copy link"),
-      explorer(r.target, cluster) ? h("a", { class: "btn", href: explorer(r.target, cluster)!, rel: "noopener noreferrer", target: "_blank" }, "Open in Solana Explorer") : null),
-  );
+  const c = r.coverage;
+  const techMain: (Node | null)[] = [
+    h("div", { class: "report-head" },
+      h("div", { class: "kind" }, r.targetDescription),
+      h("div", { class: "summary" }, labelChip(r.summary.label), h("p", {}, r.summary.text.replace(/^[^.]+\.\s*/, ""))),
+      h("div", { class: "meta" },
+        h("span", {}, "Cluster ", h("b", {}, cluster)),
+        h("span", {}, "Slots ", h("b", {}, c.slotMin === null ? "unknown" : c.slotMin === c.slotMax ? String(c.slotMin) : `${c.slotMin}–${c.slotMax}`), ` (${m.bundle.commitment})`),
+        h("span", {}, "Coverage ", h("b", {}, c.complete ? "complete within bounds" : "incomplete")),
+        h("span", {}, "Ruleset ", h("b", {}, r.engine.ruleset))),
+      h("div", { class: "actions" },
+        h("a", { class: "btn", href: `/verify/${m.digest.value}`, "data-link": true }, "Verify this report"),
+        h("a", { class: "btn", href: `/migrate/${cluster}/${r.target}`, "data-link": true }, "Migration plan"),
+        explorer(r.target, cluster) ? h("a", { class: "btn", href: explorer(r.target, cluster)!, rel: "noopener noreferrer", target: "_blank" }, "Open in Solana Explorer") : null)),
+    block("How each role is authorized", `${crypto.length} finding${crypto.length === 1 ? "" : "s"}`,
+      table(["Status", "Finding", "Held by"], crypto.map((f) => findingRow(f, [labelChip(f.state), f.evidence[0] && f.evidence[0].address !== f.subject ? h("span", {}, f.title, h("span", { class: "sub" }, "on ", addr(f.evidence[0].address))) : f.title, addr(f.subject)])), "Authorization findings", "No authority roles were found.")),
+    block("Admin controls", `${admin.length} finding${admin.length === 1 ? "" : "s"}`,
+      table(["Severity", "Finding", "Account"], admin.map((f) => findingRow(f, [severity(f.severity), f.title, addr(f.subject)])), "Admin control findings", "No admin controls were found on the accounts read.")),
+    block("Dependencies", `${r.nodes.length} accounts, ${r.edges.length} links`,
+      h("div", { class: "panel" }, dependencyTree(r, cluster)),
+      h("details", { style: "margin-top:10px" }, h("summary", { class: "small" }, "Show as a table"),
+        table(["From", "Role", "To", "Basis"], r.edges.map((e) => h("tr", {}, h("td", {}, addr(e.from)), h("td", {}, e.role), h("td", {}, addr(e.to)), h("td", {}, `${e.status}: `, h("span", { class: "mono" }, e.field)))), "Dependency links", "This account has no links to other accounts."))),
+    block("Coverage", c.complete ? "complete within bounds" : "incomplete",
+      h("div", { class: "panel" },
+        h("p", {}, `${c.nodesFetched} accounts read; ${c.nodesUnfetched} referenced but not retrieved.`),
+        cov.length ? table(["Status", "Finding", "Account"], cov.map((f) => findingRow(f, [labelChip(f.state), f.title, addr(f.subject)])), "Coverage findings", "") : null,
+        c.providerFailures.length ? h("p", {}, h("strong", {}, "Provider failures: "), c.providerFailures.map((pf) => `${pf.method} (${pf.errorCode ?? "error"})`).join(", ")) : null,
+        c.unsupportedParsers.length ? h("p", {}, h("strong", {}, "Not interpreted: "), c.unsupportedParsers.map((u) => short(u.address)).join(", ")) : null,
+        c.truncatedAccounts.length ? h("p", {}, h("strong", {}, "Data truncated: "), c.truncatedAccounts.map(short).join(", ")) : null,
+        h("ul", { class: "small muted", style: "margin:8px 0 0;padding-left:18px" }, c.notes.map((n) => h("li", {}, n))))),
+  ];
+  const tech = h("details", { class: "tech" },
+    h("summary", {}, h("strong", {}, "Technical details"), h("span", { class: "muted" }, " — for developers and auditors: every finding, the evidence behind it, and how to verify it")),
+    h("div", { class: "grid2", style: "margin-top:18px" }, h("div", {}, ...techMain), drawerSlot));
+  const showEvidence = (findingId: string) => {
+    tech.open = true;
+    const row = rows.get(findingId);
+    if (row) {
+      row.click();
+      row.scrollIntoView({ block: "center" });
+      row.focus({ preventScroll: true });
+    }
+  };
 
-  const main: (Node | null)[] = [head];
-  const notable = admin.filter((f) => f.severity === "high" || f.severity === "attention").slice(0, 4);
-  main.push(h("div", { class: "panel inshort" }, h("h2", {}, "In short"),
-    h("ul", {},
-      h("li", {}, `This is a ${r.targetDescription.charAt(0).toLowerCase()}${r.targetDescription.slice(1)}.`),
-      notable.length ? notable.map((f) => h("li", {}, f.title, ".")) : h("li", {}, "No notable admin powers were found on the accounts read."),
-      h("li", {}, crypto.some((f) => f.state === "classical-authorization-observed") ? "Its roles are authorized with ordinary (classical) signatures, as everything on Solana is today." : "How its roles are authorized could not be fully determined; see the table below."),
-      h("li", {}, h("strong", {}, "Nothing here calls for action. "), "Do not move funds because of this report.")),
-    h("p", { class: "small muted", style: "margin:8px 0 0" }, "New to these terms? ", h("a", { href: "/learn", "data-link": true }, "Read the plain-language guide."))));
-  if (res.freshness.fixtureData) main.push(h("p", { class: "callout warn", style: "margin-top:14px" }, h("strong", {}, "Synthetic fixture. "), "This account does not exist on any Solana cluster. It is test data for trying the interface."));
-  if (!r.coverage.complete) main.push(h("p", { class: "callout warn", style: "margin-top:14px" }, h("strong", {}, "Partial report. "), "Some accounts could not be read or interpreted. Findings below are correct for what was read; anything missing is unknown, not safe. See Coverage."));
-
+  // ---- the plain answer ----
+  const top: (Node | null)[] = [
+    h("div", { class: "who" }, h("span", { class: "who-kind" }, plain.kind), h("span", { class: "mono who-addr", title: r.target }, short(r.target)), copyButton(r.target, "Copy address")),
+    res.freshness.fixtureData ? h("p", { class: "callout warn" }, h("strong", {}, "Synthetic fixture. "), "This account does not exist on any Solana cluster. It is test data for trying the interface.") : null,
+    h("div", { class: `verdict ${plain.tone}`, role: "status" },
+      statusIcon(plain.tone),
+      h("div", {}, h("p", { class: "verdict-word" }, STATUS_WORD[plain.tone]), h("h1", {}, plain.headline), h("p", {}, plain.lead))),
+    plain.incomplete ? h("p", { class: "callout warn" }, h("strong", {}, "We couldn’t read everything. "), "Part of the data didn’t load, so this answer may be incomplete. Anything missing is unknown, not a problem. Try again in a moment.") : null,
+    plain.answers.length ? h("div", { class: "answers" }, plain.answers.map((a) =>
+      h("div", { class: `answer ${a.tone}` }, h("div", { class: "q" }, a.question), h("div", { class: "a" }, statusIcon(a.tone), a.answer), h("p", {}, a.detail)))) : null,
+    plain.notes.length ? h("section", { class: "block" }, h("h2", {}, "Worth a look"),
+      h("ul", { class: "notes" }, plain.notes.map((n) => h("li", { class: n.tone },
+        statusIcon(n.tone),
+        h("div", {}, h("strong", {}, n.title), h("p", {}, n.detail)),
+        n.findingId ? h("button", { type: "button", class: "quiet", onclick: () => showEvidence(n.findingId!) }, "See the evidence") : null)))) : null,
+    plain.good.length ? h("details", { class: "goodsigns" }, h("summary", {}, `Good signs (${plain.good.length})`),
+      h("ul", { class: "notes" }, plain.good.map((n) => h("li", { class: "ok" }, statusIcon("ok"), h("div", {}, h("strong", {}, n.title), h("p", {}, n.detail)))))) : null,
+  ];
   if (r.inventory) {
     const inv = r.inventory;
-    main.push(block(mode === "wallet" ? "Holdings (watch-only)" : "Holdings", `${inv.tokenAccounts.length} token accounts, ${inv.stakeAccounts.length} stake accounts${inv.truncated ? ", list truncated" : ""}`,
-      h("p", {}, "SOL balance: ", h("strong", {}, units(inv.lamports, 9), " SOL")),
-      table(["Token account", "Mint", "Program", { text: "Amount (base units)", num: true }, "Delegate", "State"],
-        inv.tokenAccounts.map((t) => h("tr", {}, h("td", {}, addr(t.address, { link: `/scan/${cluster}/${t.address}` })), h("td", {}, addr(t.mint, { link: `/scan/${cluster}/${t.mint}` })), h("td", {}, t.program === "token-2022" ? "Token-2022" : "SPL Token"), h("td", { class: "num" }, units(t.amount, 0)), h("td", {}, t.delegate ? [addr(t.delegate), h("span", { class: "sub" }, `up to ${units(t.delegatedAmount, 0)}`)] : h("span", { class: "muted" }, "none")), h("td", {}, t.state))),
-        "Token accounts owned by this address", "No token accounts were found for this address."),
-      inv.stakeAccounts.length ? table(["Stake account", "Staker", "Withdrawer", { text: "SOL", num: true }], inv.stakeAccounts.map((s) => h("tr", {}, h("td", {}, addr(s.address, { link: `/scan/${cluster}/${s.address}` })), h("td", {}, addr(s.staker)), h("td", {}, addr(s.withdrawer)), h("td", { class: "num" }, units(s.lamports, 9)))), "Stake accounts", "") : null,
-      h("details", { class: "small muted", style: "margin-top:8px" }, h("summary", {}, "What this inventory cannot see"), h("ul", {}, inv.limits.map((l) => h("li", {}, l))))));
+    const parts = [`${units(inv.lamports, 9)} SOL`, `${inv.tokenAccounts.length} token${inv.tokenAccounts.length === 1 ? "" : "s"}`];
+    if (inv.stakeAccounts.length) parts.push(`${inv.stakeAccounts.length} stake account${inv.stakeAccounts.length === 1 ? "" : "s"}`);
+    top.push(h("section", { class: "block" }, h("h2", {}, mode === "wallet" ? "What it holds (watch-only)" : "What it holds"),
+      h("p", { class: "holds" }, parts.join(" · "), inv.truncated ? " (list cut short)" : ""),
+      inv.tokenAccounts.length || inv.stakeAccounts.length ? h("details", {}, h("summary", { class: "small" }, "Show the list"),
+        table(["Token account", "Mint", "Program", { text: "Amount (base units)", num: true }, "Delegate", "State"],
+          inv.tokenAccounts.map((t) => h("tr", {}, h("td", {}, addr(t.address, { link: `/scan/${cluster}/${t.address}` })), h("td", {}, addr(t.mint, { link: `/scan/${cluster}/${t.mint}` })), h("td", {}, t.program === "token-2022" ? "Token-2022" : "SPL Token"), h("td", { class: "num" }, units(t.amount, 0)), h("td", {}, t.delegate ? [addr(t.delegate), h("span", { class: "sub" }, `up to ${units(t.delegatedAmount, 0)}`)] : h("span", { class: "muted" }, "none")), h("td", {}, t.state))),
+          "Token accounts owned by this address", "No tokens were found."),
+        inv.stakeAccounts.length ? table(["Stake account", "Staker", "Withdrawer", { text: "SOL", num: true }], inv.stakeAccounts.map((st) => h("tr", {}, h("td", {}, addr(st.address, { link: `/scan/${cluster}/${st.address}` })), h("td", {}, addr(st.staker)), h("td", {}, addr(st.withdrawer)), h("td", { class: "num" }, units(st.lamports, 9)))), "Stake accounts", "") : null,
+        h("ul", { class: "small muted", style: "padding-left:18px;margin-top:8px" }, inv.limits.map((l) => h("li", {}, l)))) : null));
   }
-
-  main.push(block("How each role is authorized", `${crypto.length} finding${crypto.length === 1 ? "" : "s"}`,
-    h("p", { class: "muted small" }, "Classical authorization is a conditional future exposure. It is not a present problem and not a reason to move funds."),
-    table(["Status", "Finding", "Held by"], crypto.map((f) => findingRow(f, [labelChip(f.state), f.evidence[0] && f.evidence[0].address !== f.subject ? h("span", {}, f.title, h("span", { class: "sub" }, "on ", addr(f.evidence[0].address))) : f.title, addr(f.subject)])), "Authorization findings", "No authority roles were found.")));
-  main.push(block("Admin controls", `${admin.length} finding${admin.length === 1 ? "" : "s"}`,
-    h("p", { class: "muted small" }, "Ordinary admin risk: what each role can do to this asset today. Separate from the cryptographic question above."),
-    table(["Severity", "Finding", "Account"], admin.map((f) => findingRow(f, [severity(f.severity), f.title, addr(f.subject)])), "Admin control findings", "No admin controls were found on the accounts read.")));
-  main.push(block("Dependencies", `${r.nodes.length} accounts, ${r.edges.length} links`,
-    h("div", { class: "panel" }, dependencyTree(r, cluster)),
-    h("details", { style: "margin-top:10px" }, h("summary", { class: "small" }, "Show as a table"),
-      table(["From", "Role", "To", "Basis"], r.edges.map((e) => h("tr", {}, h("td", {}, addr(e.from)), h("td", {}, e.role), h("td", {}, addr(e.to)), h("td", {}, `${e.status}: `, h("span", { class: "mono" }, e.field)))), "Dependency links", "This account has no links to other accounts."))));
-  const c = r.coverage;
-  main.push(block("Coverage", c.complete ? "complete within bounds" : "incomplete",
-    h("div", { class: "panel" },
-      h("p", {}, `${c.nodesFetched} accounts read; ${c.nodesUnfetched} referenced but not retrieved.`),
-      cov.length ? table(["Status", "Finding", "Account"], cov.map((f) => findingRow(f, [labelChip(f.state), f.title, addr(f.subject)])), "Coverage findings", "") : null,
-      c.providerFailures.length ? h("p", {}, h("strong", {}, "Provider failures: "), c.providerFailures.map((p) => `${p.method} (${p.errorCode ?? "error"})`).join(", ")) : null,
-      c.unsupportedParsers.length ? h("p", {}, h("strong", {}, "Not interpreted: "), c.unsupportedParsers.map((u) => short(u.address)).join(", ")) : null,
-      c.truncatedAccounts.length ? h("p", {}, h("strong", {}, "Data truncated: "), c.truncatedAccounts.map(short).join(", ")) : null,
-      h("ul", { class: "small muted", style: "margin:8px 0 0;padding-left:18px" }, c.notes.map((n) => h("li", {}, n))))));
-
-  return [h("div", { class: "grid2" }, h("div", {}, ...main), drawerSlot)];
+  top.push(
+    h("section", { class: "block" }, h("h2", {}, "What to do now"), h("ul", { class: "todo" }, plain.nextSteps.map((t) => h("li", {}, statusIcon("ok"), h("span", {}, t))))),
+    h("div", { class: "actions", style: "margin-top:22px" },
+      h("a", { class: "btn primary", href: "/scan", "data-link": true }, "Check another address"),
+      h("button", { type: "button", onclick: () => downloadJson(`qshift-${short(r.target).replace("…", "-")}-${m.digest.value.slice(0, 8)}.json`, m) }, "Download this report"),
+      copyButton(shareUrl(`/scan/${cluster}/${r.target}`), "Copy link"),
+      h("a", { class: "btn", href: "/learn", "data-link": true }, "What do these words mean?")),
+    h("p", { class: "small muted", style: "margin-top:14px" }, `Read from ${cluster} on ${new Date(m.createdAt).toLocaleString()}. This is a snapshot of public data, not a guarantee or advice.`),
+    tech,
+  );
+  return [h("div", { class: "plain" }, ...top)];
 }
 
 export function scanLanding(ctx: Ctx): HTMLElement {
   return page(
-    h("h1", { style: "font-size:30px" }, "Scan an address"),
-    h("p", { class: "lede muted", style: "margin:10px 0 18px" }, "Works for token mints, wallets, token accounts and programs. Read-only: QSHIFT never asks you to connect a wallet or sign."),
+    h("h1", { style: "font-size:30px" }, "Check an address"),
+    h("p", { class: "lede muted", style: "margin:10px 0 18px" }, "Works for wallets, tokens and programs. You only paste a public address: QSHIFT never asks you to connect a wallet or sign anything."),
     searchForm(ctx),
     exampleLinks(ctx),
     ctx.caps.fixtureMode && ctx.cluster === "localnet"
       ? block("Synthetic examples", "fixture mode", table(["Example", "What it shows", "Address"], ctx.caps.fixtureDirectory.map((d) => h("tr", {}, h("td", {}, h("a", { href: `/scan/localnet/${d.address}`, "data-link": true }, d.label)), h("td", {}, d.description), h("td", {}, addr(d.address)))), "Synthetic example accounts", ""))
       : null,
-    block("What a report contains", null, h("div", { class: "cols" },
-      h("div", { class: "panel" }, h("h3", {}, "Authorization"), h("p", { class: "muted small", style: "margin:6px 0 0" }, "For every role: who holds it and how that holder is authorized — a classical signature, a multisig, a program, or unknown.")),
-      h("div", { class: "panel" }, h("h3", {}, "Admin controls"), h("p", { class: "muted small", style: "margin:6px 0 0" }, "Mint, freeze, permanent delegate, transfer hooks, upgrade authority and other powers, each with the account field it was read from.")),
-      h("div", { class: "panel" }, h("h3", {}, "Coverage"), h("p", { class: "muted small", style: "margin:6px 0 0" }, "What could not be read or interpreted. Missing is reported as unknown, never as safe.")))),
+    block("What you’ll see", null, h("ul", { class: "facts" },
+      h("li", {}, statusIcon("ok"), h("div", {}, h("strong", {}, "Green check"), h("p", {}, "Fine. Nothing to do."))),
+      h("li", {}, statusIcon("look"), h("div", {}, h("strong", {}, "Amber warning"), h("p", {}, "Worth a look. We tell you what and why."))),
+      h("li", {}, statusIcon("danger"), h("div", {}, h("strong", {}, "Red alert"), h("p", {}, "A real risk you should know about before going further."))),
+      h("li", {}, statusIcon("wait"), h("div", {}, h("strong", {}, "Clock"), h("p", {}, "Not available yet. Nothing for you to do until it is."))))),
   );
 }
 

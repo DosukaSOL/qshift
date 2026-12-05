@@ -87,6 +87,24 @@ export function learnView(ctx: Ctx): HTMLElement {
   );
 }
 
+export function advancedView(ctx: Ctx): HTMLElement {
+  const tools: [string, string, string][] = [
+    ["/verify", "Verify a report", "Re-run the public rules against a downloaded report, in your browser, and compare it with live state."],
+    ["/migrate", "Migration plan", "A read-only checklist for an address: what to prepare now and what waits for Solana’s upgrade."],
+    ["/launch", "Launch check", "Check a token’s settings before you create it. A dry run; nothing is created."],
+    ["/wallet", "Watch-only wallet view", "See what an address holds, with no keys and no signing."],
+    ["/pulse", "Timeline and sources", "Protocol milestones and capability state, each with its source."],
+    ["/data-source", "Data source", "Choose which Solana endpoint your browser reads from."],
+    ["/developers", "Developers", "Command line, HTTP API, the rule set and the open-source engine."],
+  ];
+  return h("div", { class: "page" },
+    h("h1", { style: "font-size:30px" }, "Advanced tools"),
+    h("p", { class: "lede muted", style: "margin:10px 0 18px" }, "For developers, auditors and project teams. Everything here is read-only. If you just want to know whether your wallet is fine, use Check."),
+    h("div", { class: "cols" }, tools.map(([href, name, text]) => h("a", { class: "panel", href, "data-link": true, style: "text-decoration:none;color:inherit" }, h("h3", {}, name), h("p", { class: "muted small", style: "margin:6px 0 0" }, text)))),
+    h("p", { class: "small muted", style: "margin-top:16px" }, `Engine ${ctx.caps.engine.version}, ruleset ${ctx.caps.engine.ruleset}.`),
+  );
+}
+
 export function dataSourceView(ctx: Ctx): HTMLElement {
   if (!site.staticMode) {
     return h("div", { class: "page" }, h("h1", { style: "font-size:30px" }, "Data source"), h("p", { class: "lede muted", style: "margin-top:10px" }, "This server reads chain data through RPC endpoints set by its operator. Clients cannot change them."));

@@ -94,6 +94,42 @@ export function labelChip(label: Label): HTMLElement {
   return h("span", { class: `chip ${CHIP_CLASS[label]}` }, mark(), LABEL_TEXT[label]);
 }
 
+export type StatusTone = "ok" | "look" | "danger" | "wait" | "unknown";
+
+const STATUS_PATHS: Record<StatusTone, string[]> = {
+  // circle + check
+  ok: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M7.5 12.4l3 3 6-6.4"],
+  // triangle + exclamation mark
+  look: ["M12 2.8 22.4 20.6H1.6z", "M12 9.2v5.2", "M12 17.2v.6"],
+  // octagon + exclamation mark
+  danger: ["M8 2h8l6 6v8l-6 6H8l-6-6V8z", "M12 7v6.4", "M12 16.4v.8"],
+  // circle + clock hands
+  wait: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M12 6.8V12l3.4 2"],
+  // circle + question mark
+  unknown: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M9.4 9.3a2.7 2.7 0 1 1 3.9 2.4c-.8.5-1.3 1-1.3 2", "M12 16.8v.6"],
+};
+export const STATUS_WORD: Record<StatusTone, string> = { ok: "OK", look: "Review", danger: "Risk", wait: "Not yet", unknown: "Unknown" };
+
+/**
+ * Status symbol. Meaning is carried three ways — colour, shape and a word — so it
+ * never depends on colour alone. The icon itself is decorative; callers put the
+ * word (or a sentence) next to it.
+ */
+export function statusIcon(tone: StatusTone): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", `status-icon ${tone}`);
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  STATUS_PATHS[tone].forEach((d, i) => {
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    p.setAttribute("class", i === 0 ? "shape" : "glyph");
+    svg.append(p);
+  });
+  return svg;
+}
+
 export function severity(s: Severity): HTMLElement {
   const text = { high: "High", attention: "Attention", notice: "Notice", info: "Info" }[s];
   return h("span", { class: `sev ${s}` }, text);

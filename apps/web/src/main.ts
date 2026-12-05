@@ -5,7 +5,7 @@
  */
 import { CLUSTERS, type ClusterId } from "@qshift/schemas";
 import { api, clear, currentPath, errorBox, h, looksLikeAddress, mark, site } from "./dom.ts";
-import { REPO_URL, dataSourceView, learnView } from "./info.ts";
+import { REPO_URL, advancedView, dataSourceView, learnView } from "./info.ts";
 import { developersView, homeView, launchView, migrateView, pulseView, reportView, scanLanding, verifyView, walletLanding, type Capabilities, type Ctx } from "./views.ts";
 
 const main = document.getElementById("main")!;
@@ -33,7 +33,8 @@ function applyTheme(theme: string | null): void {
 }
 applyTheme(stored("qshift.theme"));
 
-const MODULES: [string, string][] = [["/scan", "Scan"], ["/migrate", "Migrate"], ["/verify", "Verify"], ["/pulse", "Pulse"], ["/launch", "Launch"], ["/wallet", "Wallet"], ["/learn", "Learn"], ["/developers", "Developers"]];
+const MODULES: [string, string][] = [["/scan", "Check"], ["/learn", "Learn"], ["/pulse", "Timeline"], ["/advanced", "Advanced"]];
+const ADVANCED = new Set(["migrate", "verify", "launch", "wallet", "developers", "data-source", "advanced"]);
 
 function isCluster(v: string | undefined): v is ClusterId {
   return v !== undefined && (CLUSTERS as readonly string[]).includes(v);
@@ -64,7 +65,7 @@ async function start(): Promise<void> {
   };
   if (caps.fixtureMode) banner.textContent = "Fixture mode: the “localnet” cluster serves synthetic test data, not on-chain state.";
 
-  const clusterSelect = h("select", { "aria-label": "Cluster" }, available.map((c) => h("option", { value: c }, c === "localnet" ? "localnet (synthetic fixtures)" : c)));
+  const clusterSelect = h("select", { "aria-label": "Network", title: "Network" }, available.map((c) => h("option", { value: c }, c === "localnet" ? "localnet (synthetic fixtures)" : c)));
   clusterSelect.value = ctx.cluster;
   clusterSelect.addEventListener("change", () => {
     if (isCluster(clusterSelect.value)) {
@@ -115,7 +116,8 @@ async function start(): Promise<void> {
     const seg = currentPath().split("/").filter(Boolean);
     const [mod, a, b] = seg;
     for (const link of nav.querySelectorAll("a")) {
-      if (link.getAttribute("href") === `/${mod ?? ""}`) link.setAttribute("aria-current", "page");
+      const target = (link.getAttribute("href") ?? "").replace(/^#/, "");
+      if (target === `/${mod ?? ""}` || (target === "/advanced" && ADVANCED.has(mod ?? ""))) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
     // A cluster in the URL wins over the selector, so deep links are unambiguous.
@@ -162,6 +164,10 @@ async function start(): Promise<void> {
       case "learn":
         view = learnView(ctx);
         title = "Learn — QSHIFT";
+        break;
+      case "advanced":
+        view = advancedView(ctx);
+        title = "Advanced tools — QSHIFT";
         break;
       case "data-source":
         view = dataSourceView(ctx);
