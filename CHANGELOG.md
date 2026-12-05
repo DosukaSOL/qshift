@@ -2,7 +2,7 @@
 
 All notable changes are recorded here. Versions follow semantic versioning; the ruleset and the capability manifest are versioned separately.
 
-## 0.2.0 — 2026-12-05
+## 0.2.1 — 2026-12-05
 
 Audit remediation and a plain-language interface. See `AUDIT_REMEDIATION.md`.
 
@@ -11,13 +11,14 @@ Audit remediation and a plain-language interface. See `AUDIT_REMEDIATION.md`.
 - Navigation is Check / Learn / Timeline / Advanced. Theme switch has Auto, Light and Dark.
 - Verification has four outcomes (`reproduced`, `integrity-only`, `inconclusive`, `failed`); only `reproduced` is `ok`. **Breaking** for API/SDK callers that treated `ok` as "nothing failed".
 - Coverage is incomplete whenever any account was left unread or an inventory entry does not name the target.
-- Engine version 0.2.0: reports from 0.1.0 verify as `inconclusive`.
+- Engine version 0.2.1: reports from earlier versions verify as `inconclusive`.
 
 ### Added
 - Provider failover with per-provider chain identity check; the answering provider is shown.
 - "The tokens it holds": per-token verdicts for a wallet's holdings.
 - `scripts/live-diff.ts`: differential validation against the RPC node's decoder on live accounts (CI job `live-differential`).
 - Layout matrix in the browser test (four sizes, two themes).
+- Name-only directory of six well-known programs (Pump.fun, PumpSwap, Raydium AMM v4/CPMM/CLMM, Squads v4): identified, not parsed.
 
 ### Fixed
 - u64 lamports above 2^53 were rounded. RPC responses were not validated (version, id, result/error, owner, duplicates).

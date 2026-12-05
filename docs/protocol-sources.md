@@ -34,6 +34,21 @@ Proposals, test clusters, experimental repositories and activated production fea
 
 Native programs and loaders, SPL Token, Token-2022, the Associated Token Account program and Metaplex Token Metadata, listed in `packages/core/src/parsers.ts`. The Token-2022 ID was confirmed against the Solana Program documentation on 5 December 2026, and the System, SPL Token and Token-2022 program IDs and the Metaplex metadata program ID were exercised by the live smoke test on the same date. The remaining IDs are long-standing public constants and were not individually re-fetched. No governance, multisig, liquidity or launchpad program ID is included.
 
+## Programs QSHIFT names but does not parse
+
+Identification only (`KNOWN_PROGRAMS` in `packages/core/src/parsers.ts`). An account owned by one of these is named in the technical details, is still reported as "no parser", and still makes coverage incomplete. No layout, pool, lock or safety property is inferred. Mainnet-beta only; the same names are never assumed on other clusters. The live smoke test checks that each address is an executable program on mainnet-beta.
+
+| Program | Mainnet-beta address | Where the address was read (5 Dec 2026) |
+| --- | --- | --- |
+| Pump.fun (bonding curve) | `6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P` | Pump developer updates channel (code samples naming `PUMP_PROGRAM_ID`), which points to `github.com/pump-fun/pump-public-docs`; the repository itself was not fetched from the build environment |
+| PumpSwap (Pump AMM) | `pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA` | Same channel (`PUMP_AMM_PROGRAM_ID`) |
+| Raydium AMM v4 | `675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8` | `docs.raydium.io/reference/program-addresses` |
+| Raydium CPMM | `CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C` | Raydium developer docs (CPMM / IDL pages) |
+| Raydium CLMM | `CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK` | Raydium developer docs (CLMM page) |
+| Squads v4 multisig | `SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf` | `github.com/Squads-Protocol/v4` README |
+
+Not listed because no official source was read in this build: Meteora, SPL Governance, Loader v4. Parsers for any of the above are not started; see `AUDIT_REMEDIATION.md`.
+
 ## Commit hashes
 
 None were retrieved: GitHub tree pages and the GitHub API were not reachable from the build environment. Record them at the first recheck.

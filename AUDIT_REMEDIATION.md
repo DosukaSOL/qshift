@@ -2,7 +2,7 @@
 
 Second engineering iteration, against the audit handoff whose baseline is commit `d4e5b03`.
 
-**As of:** 5 December 2026 · engine 0.2.0 · ruleset 2026.12.0 · last commit covered: see `git log` (this file is updated with the work it describes).
+**As of:** 5 December 2026 · engine 0.2.1 · ruleset 2026.12.0 · last commit covered: see `git log` (this file is updated with the work it describes).
 
 Status words used here, and only these: **fixed** (reproduced on the baseline, changed, regression test passes), **confirmed** (reproduced, not yet fixed), **not reproduced**, **blocked** (cannot be done from here; reason given), **untested** (changed or reasoned about, but no test or run backs it).
 
@@ -17,7 +17,7 @@ The new regression tests were copied into a clean checkout of `d4e5b03` and run 
 | `packages/core/test/audit.test.ts` | 4 of 4 failed (QS-003, QS-011, QS-012, QS-014) | 5 of 5 pass (one test added later) |
 | `packages/solana-adapters/test/audit.test.ts` | 7 of 7 failed. QS-008: `9007199254740993` came back as `9007199254740992`. QS-009: a response with the wrong request id was accepted; a wrong-owner entry was accepted. QS-007: a URL with a username and password was accepted. QS-001: no failover class existed. | 7 of 7 pass |
 
-Whole suite now: `node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"` → 74 tests, 74 pass. Typecheck: 0 errors. Secret scan: nothing found. Browser test (`scripts/e2e-site.ts`, mock RPC): all checks pass.
+Whole suite now: `node --test "packages/*/test/*.test.ts" "apps/*/test/*.test.ts"` → 75 tests, 75 pass. Typecheck: 0 errors. Secret scan: nothing found. Browser test (`scripts/e2e-site.ts`, mock RPC): all checks pass.
 
 ## P0 findings
 
@@ -64,7 +64,7 @@ Skipped or not done, plainly:
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Protocol adapters: Pump.fun, PumpSwap, Raydium, Meteora, Squads, SPL Governance, Loader v4 | **not started** | These need program IDs and account layouts taken from each project's official source and checked against live accounts. None was verified in this iteration, so none was written: an unverified layout would produce confident wrong answers. Accounts owned by these programs are reported as "no parser" and make coverage incomplete. |
+| Protocol adapters: Pump.fun, PumpSwap, Raydium, Meteora, Squads, SPL Governance, Loader v4 | **partial: identification only** | Six programs (Pump.fun, PumpSwap, Raydium AMM v4 / CPMM / CLMM, Squads v4) are now *named* when an account in the graph is owned by them, from addresses read in each project's own publication (`docs/protocol-sources.md`) and checked live to be executable programs. That is all: no account layout is decoded, no pool, lock or multisig threshold is read, and such accounts are still "no parser" and still make coverage incomplete. Parsers are **not started**: an unverified layout would produce confident wrong answers. Meteora, SPL Governance and Loader v4 are not even named, because no official source was read. |
 | Portfolio: unique-mint queue, per-token status | **fixed (first version)** | See QS-002. Watchlists, prices, multi-wallet, history, graph view: not started. |
 | Verify: outcome model, timestamps | **fixed** | See QS-011, QS-012. Second-provider corroboration, signed reports, share links: not started. |
 | API persistence, jobs, webhooks, bots, hosted indexer | **not started** | The PostgreSQL schema exists and applies cleanly but is not wired. Nothing is hosted. |

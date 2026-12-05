@@ -46,6 +46,27 @@ export function programLabel(programId: string | null): string | null {
   return programId === null ? null : (PROGRAM_LABELS[programId] ?? null);
 }
 
+/**
+ * Programs QSHIFT can name but cannot yet read. Identification only: an account owned
+ * by one of these is still reported as "no parser" and still makes coverage incomplete.
+ * Mainnet-beta addresses, each taken from the project's own publication (see
+ * docs/protocol-sources.md) and checked to be an executable account by the live smoke test.
+ * Nothing about layouts, pools or safety is inferred from a name.
+ */
+export const KNOWN_PROGRAMS: Readonly<Record<string, { name: string; source: string }>> = {
+  "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P": { name: "Pump.fun (bonding curve)", source: "https://github.com/pump-fun/pump-public-docs" },
+  pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA: { name: "PumpSwap (Pump AMM)", source: "https://github.com/pump-fun/pump-public-docs" },
+  "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8": { name: "Raydium AMM v4", source: "https://docs.raydium.io/reference/program-addresses" },
+  CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C: { name: "Raydium CPMM", source: "https://docs.raydium.io/reference/program-addresses" },
+  CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK: { name: "Raydium CLMM", source: "https://docs.raydium.io/reference/program-addresses" },
+  SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf: { name: "Squads v4 multisig", source: "https://github.com/Squads-Protocol/v4" },
+};
+
+/** Name of a known-but-unparsed program on mainnet-beta, or null. */
+export function knownProgramName(programId: string | null, cluster: string): string | null {
+  return programId !== null && cluster === "mainnet-beta" ? (KNOWN_PROGRAMS[programId]?.name ?? null) : null;
+}
+
 /** Expected genesis hashes. A scan fails closed if the provider reports another chain. */
 export const GENESIS_HASHES: Record<string, string | null> = {
   "mainnet-beta": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
@@ -424,7 +445,9 @@ export function parseAccount(snapshot: AccountSnapshot): ParsedAccount {
         return {
           kind: "unknown",
           reason: "unsupported-owner",
-          detail: `owned by ${programLabel(owner) ?? owner}: no parser for this program`,
+          detail: knownProgramName(owner, snapshot.cluster)
+            ? `owned by ${knownProgramName(owner, snapshot.cluster)} (${owner}), identified by its program address: QSHIFT has no parser for this program yet`
+            : `owned by ${programLabel(owner) ?? owner}: no parser for this program`,
         };
     }
   } catch (e) {

@@ -1,7 +1,7 @@
 {
   "name": "qshift",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "QSHIFT — independent post-quantum transition and verification layer for Solana. Read-only by default.",
   "type": "module",
   "license": "Apache-2.0",

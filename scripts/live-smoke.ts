@@ -8,7 +8,7 @@
  * Exit codes: 0 all expectations met, 1 an expectation failed (a real defect),
  * 3 the provider was unreachable or rate limited (nothing learned).
  */
-import { PROGRAM_IDS, QshiftError, parseAccount, scan, verifyManifest } from "@qshift/core";
+import { KNOWN_PROGRAMS, PROGRAM_IDS, QshiftError, parseAccount, scan, verifyManifest } from "@qshift/core";
 import { allCapabilities, getCapability } from "@qshift/protocol-adapters";
 import { DEFAULT_ENDPOINTS, JsonRpcAdapter } from "@qshift/solana-adapters";
 import type { ClusterId, EvidenceManifest } from "@qshift/schemas";
@@ -108,6 +108,16 @@ const CASES: Case[] = [
     expect: (m) => need(m.report.targetKind === "program", "expected a program"),
   },
 ];
+
+// Every program QSHIFT names without parsing must at least exist as a program on mainnet.
+for (const [address, entry] of Object.entries(KNOWN_PROGRAMS)) {
+  CASES.push({
+    name: `Named program exists on chain: ${entry.name}`,
+    cluster: "mainnet-beta",
+    address,
+    expect: (m) => need(m.report.targetKind === "program", `expected ${address} to be an executable program`),
+  });
+}
 
 const adapters = new Map<ClusterId, JsonRpcAdapter>();
 function adapterFor(cluster: ClusterId): JsonRpcAdapter {

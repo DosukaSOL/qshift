@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { allCapabilities, getCapability } from "@qshift/protocol-adapters";
 import { FixtureRpcAdapter, account, demoWorld, encodeMint, encodeStake, encodeTokenAccount, fixtureAddress } from "@qshift/test-fixtures";
-import { PROGRAM_IDS, digestOf, evaluate, scan, verifyManifest, type RpcAccount } from "../src/index.ts";
+import { KNOWN_PROGRAMS, PROGRAM_IDS, digestOf, evaluate, isValidAddress, knownProgramName, parseAccount, scan, verifyManifest, type RpcAccount } from "../src/index.ts";
 
 const cap = getCapability("localnet");
 const now = () => new Date("2026-12-05T10:00:00.000Z");
@@ -130,4 +130,21 @@ test("a report from an earlier engine version is inconclusive, never 'failed' an
   assert.equal(r.outcome, "inconclusive");
   assert.equal(r.ok, false);
   assert.ok(!r.checks.some((c) => c.status === "fail"));
+});
+
+test("known programs are named on mainnet only, and naming never upgrades an account from unknown", () => {
+  for (const [id, entry] of Object.entries(KNOWN_PROGRAMS)) {
+    assert.ok(isValidAddress(id), id);
+    assert.match(entry.source, /^https:\/\//);
+    assert.ok(!(Object.values(PROGRAM_IDS) as string[]).includes(id), "a program with a parser is not in the name-only list");
+  }
+  const raydium = "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C";
+  assert.equal(knownProgramName(raydium, "mainnet-beta"), "Raydium CPMM");
+  assert.equal(knownProgramName(raydium, "devnet"), null, "addresses differ per cluster; never assumed");
+  const snap = (cluster: string) => ({ cluster, genesisHash: "", address: fixtureAddress("pool"), exists: true, owner: raydium, executable: false, lamports: "1", dataBase64: "AAAA", dataLength: 3, dataTruncated: false, dataSha256: "", slot: 1 }) as never;
+  const onMainnet = parseAccount(snap("mainnet-beta"));
+  assert.equal(onMainnet.kind, "unknown");
+  assert.ok(onMainnet.kind === "unknown" && onMainnet.reason === "unsupported-owner" && /Raydium CPMM .*no parser/.test(onMainnet.detail));
+  const onDevnet = parseAccount(snap("devnet"));
+  assert.ok(onDevnet.kind === "unknown" && !/Raydium/.test(onDevnet.detail));
 });

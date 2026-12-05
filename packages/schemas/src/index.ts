@@ -9,7 +9,7 @@
 
 export const SCHEMA_VERSION = "qshift.manifest/1" as const;
 export const ENGINE_NAME = "qshift-core" as const;
-export const ENGINE_VERSION = "0.2.0" as const;
+export const ENGINE_VERSION = "0.2.1" as const;
 
 export const CLUSTERS = ["mainnet-beta", "devnet", "testnet", "localnet"] as const;
 export type ClusterId = (typeof CLUSTERS)[number];
