@@ -12,5 +12,6 @@ export * from "./parsers.ts";
 export * from "./evaluate.ts";
 export * from "./acquire.ts";
 export * from "./manifest.ts";
+export * from "./control.ts";
 export * from "./pulse.ts";
 export { RULES, RULESET_VERSION, ruleVersions } from "@qshift/rules";
