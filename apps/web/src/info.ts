@@ -112,25 +112,32 @@ export function dataSourceView(ctx: Ctx): HTMLElement {
   const out = h("div", { "aria-live": "polite" });
   const rows = (["mainnet-beta", "devnet", "testnet"] as ClusterId[]).map((cluster) => {
     const input = h("input", { type: "text", id: `rpc-${cluster}`, class: "addr", placeholder: "https://your-provider.example/…", autocomplete: "off", spellcheck: "false" });
+    const keep = h("input", { type: "checkbox", id: `keep-${cluster}` });
     const status = h("p", { class: "hint" }, "Loading…");
     const refresh = async () => {
       const local = await import("./local.ts");
       const custom = local.customEndpoint(cluster);
-      input.value = custom ?? "";
-      status.textContent = custom ? "Using your endpoint, saved in this browser only." : `Using public endpoints: ${local.PUBLIC_ENDPOINTS[cluster]!.map((u) => new URL(u).host).join(", then ")}.`;
+      input.value = custom?.url ?? "";
+      keep.checked = custom?.remembered ?? false;
+      status.textContent = custom
+        ? custom.remembered ? "Using your endpoint. Remembered on this device." : "Using your endpoint for this tab only. It is forgotten when you close the tab."
+        : `Using public endpoints: ${local.PUBLIC_ENDPOINTS[cluster]!.map((u) => new URL(u).host).join(", then ")}.`;
     };
     void refresh();
     const save = async (value: string) => {
       const local = await import("./local.ts");
       try {
-        local.setCustomEndpoint(cluster, value);
+        local.setCustomEndpoint(cluster, value, keep.checked);
         out.textContent = value ? `Saved for ${cluster}.` : `Reset ${cluster} to the public endpoints.`;
         await refresh();
       } catch (e) {
         out.textContent = e instanceof Error ? e.message : "That endpoint was not accepted.";
       }
     };
-    return h("div", { class: "field" }, h("label", { for: `rpc-${cluster}` }, cluster), h("div", { class: "search" }, input, h("button", { type: "button", onclick: () => void save(input.value) }, "Save"), h("button", { type: "button", class: "quiet", onclick: () => void save("") }, "Use public")), status);
+    return h("div", { class: "field" }, h("label", { for: `rpc-${cluster}` }, cluster),
+      h("div", { class: "search" }, input, h("button", { type: "button", onclick: () => void save(input.value) }, "Save"), h("button", { type: "button", class: "quiet", onclick: () => void save("") }, "Use public")),
+      h("label", { for: `keep-${cluster}`, class: "check" }, keep, h("span", {}, "Remember on this device (stored in this browser; don’t do this for an address that contains a key on a shared computer)")),
+      status);
   });
   return h("div", { class: "page" },
     h("h1", { style: "font-size:30px" }, "Data source"),
@@ -141,7 +148,8 @@ export function dataSourceView(ctx: Ctx): HTMLElement {
         h("ul", { class: "small", style: "padding-left:18px" },
           h("li", {}, "The endpoint’s operator can see your IP address and which accounts you look up. QSHIFT cannot, because it has no server here."),
           h("li", {}, "Public endpoints are shared and rate-limited. If scans fail, wait a moment or use your own provider."),
-          h("li", {}, "Only HTTPS endpoints are accepted. The address is stored in this browser’s local storage and nowhere else. If it contains an API key, treat this browser profile accordingly."),
+          h("li", {}, "Only HTTPS endpoints are accepted. Your endpoint is kept for this tab only unless you tick “Remember”. Prefer an endpoint without a key in its address."),
+          h("li", {}, "When you set your own endpoint, QSHIFT uses only that one and never falls back to a public endpoint."),
           h("li", {}, "QSHIFT only ever sends read requests. It cannot send a transaction.")))),
     h("p", { class: "small muted", style: "margin-top:16px" }, `Engine ${ctx.caps.engine.version}, ruleset ${ctx.caps.engine.ruleset}.`),
   );

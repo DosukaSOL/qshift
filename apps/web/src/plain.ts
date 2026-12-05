@@ -41,7 +41,7 @@ export interface PlainSummary {
   incomplete: boolean;
 }
 
-const NOT_YET = "Solana’s quantum-proof upgrade for wallets isn’t switched on yet. It is planned for early 2027. Until then nobody can migrate, and nobody needs to.";
+const NOT_YET = "Solana’s quantum-proof upgrade for wallets isn’t live yet (planned for early 2027). Nobody can migrate, and nobody needs to.";
 const NO_ACTION = "Nothing. Keep your seed phrase private and offline, and ignore anyone urging you to move funds “before quantum”.";
 
 function has(report: ScanReport, ruleId: string): Finding | undefined {
@@ -139,11 +139,11 @@ export function plainSummary(report: ScanReport, registryLive: boolean): PlainSu
     const migrate: Answer = registryLive
       ? { question: "Do I need to migrate now?", answer: "You can", tone: "wait", detail: "Solana’s recovery-key registration is live. Steps appear under Advanced." }
       : { question: "Do I need to migrate now?", answer: "No", tone: "ok", detail: NOT_YET };
-    const protectedNow: Answer = { question: "Is it quantum-proof today?", answer: "Not yet", tone: "wait", detail: "No Solana wallet is. This one uses today’s standard signatures, like everyone’s, and no computer exists that can break them." };
+    const protectedNow: Answer = { question: "Is it quantum-proof today?", answer: "Not yet", tone: "wait", detail: "No Solana wallet is. No computer exists today that can break the signatures every wallet uses." };
     const wrong: Answer = things
-      ? { question: "Is anything wrong right now?", answer: things === 1 ? "1 thing to review" : `${things} things to review`, tone: "look", detail: "Nothing urgent. See “Worth a look” below." }
+      ? { question: "Is anything wrong right now?", answer: `${things} to review`, tone: "look", detail: "Nothing urgent. See “Worth a look” below." }
       : { question: "Is anything wrong right now?", answer: "No", tone: "ok", detail: "We found nothing that needs attention." };
-    const todo: Answer = { question: "What should I do?", answer: things ? "Review, then relax" : "Nothing for now", tone: "ok", detail: things ? "Look at the item below. Apart from that: " + NO_ACTION.charAt(0).toLowerCase() + NO_ACTION.slice(1) : NO_ACTION };
+    const todo: Answer = { question: "What should I do?", answer: things ? "Review it" : "Nothing for now", tone: things ? "look" : "ok", detail: things ? "Look at the item below. Otherwise nothing: don’t move funds because someone says “quantum”." : NO_ACTION };
     return {
       kind: kind === "missing" ? "Unused address" : isProgramOwned ? "Program-controlled wallet" : "Wallet",
       headline: kind === "missing" ? "Nothing here yet, and nothing to do" : things ? `Nothing urgent. ${things === 1 ? "One thing is" : `${things} things are`} worth a look` : "Nothing to do today",

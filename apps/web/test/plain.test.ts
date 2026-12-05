@@ -19,7 +19,7 @@ test("a wallet gets direct answers: migrate, protected, wrong, what to do", asyn
   assert.equal(answer(s, /migrate now/).answer, "No");
   assert.equal(answer(s, /migrate now/).tone, "ok");
   assert.equal(answer(s, /quantum-proof today/).answer, "Not yet");
-  assert.equal(answer(s, /anything wrong/).answer, "1 thing to review");
+  assert.equal(answer(s, /anything wrong/).answer, "1 to review");
   assert.match(s.headline, /Nothing urgent/);
   assert.equal(s.tone, "look");
   assert.equal(s.notes[0]!.title, "An app can still spend from this wallet");

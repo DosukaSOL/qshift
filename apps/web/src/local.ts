@@ -7,21 +7,9 @@
  * Still read-only: the only network calls are JSON-RPC reads.
  */
 import { CLUSTERS, ENGINE_VERSION, type ClusterId, type EvidenceManifest } from "@qshift/schemas";
-import {
-  QshiftError,
-  RULES,
-  RULESET_VERSION,
-  assertAddress,
-  compareLive,
-  scan,
-  validateManifest,
-  verifyManifest,
-  type RpcAccount,
-  type RpcAdapter,
-  type RpcReadOptions,
-} from "@qshift/core";
+import { GENESIS_HASHES, QshiftError, RULES, RULESET_VERSION, assertAddress, compareLive, scan, validateManifest, verifyManifest } from "@qshift/core";
 import { CAPABILITY_MANIFEST_VERSION, MILESTONES, SOURCES, allCapabilities, getCapability, pulseMetrics } from "@qshift/protocol-adapters";
-import { JsonRpcAdapter, assertSafeEndpoint } from "@qshift/solana-adapters";
+import { FailoverRpcAdapter, JsonRpcAdapter, assertSafeEndpoint } from "@qshift/solana-adapters";
 import { buildMigrationPlan, validateLaunchConfig } from "@qshift/tx-planner";
 
 export const PUBLIC_CLUSTERS: ClusterId[] = ["mainnet-beta", "devnet", "testnet"];
@@ -35,7 +23,12 @@ export const PUBLIC_ENDPOINTS: Record<string, string[]> = {
 
 const KEY = (cluster: string) => `qshift.rpc.${cluster}`;
 
-export function customEndpoint(cluster: ClusterId): string | null {
+/** Endpoints chosen in this tab. Kept in memory unless the visitor asks to remember them. */
+const sessionEndpoints = new Map<ClusterId, string>();
+/** Bumped whenever the data source changes, so nothing cached under the old one is reused. */
+let generation = 0;
+
+function remembered(cluster: ClusterId): string | null {
   try {
     const v = localStorage.getItem(KEY(cluster));
     return v && v.length < 2048 ? v : null;
@@ -44,71 +37,56 @@ export function customEndpoint(cluster: ClusterId): string | null {
   }
 }
 
-/** Stores a visitor-chosen endpoint in this browser only. Empty clears it. */
-export function setCustomEndpoint(cluster: ClusterId, url: string): void {
+export function customEndpoint(cluster: ClusterId): { url: string; remembered: boolean } | null {
+  const session = sessionEndpoints.get(cluster);
+  if (session) return { url: session, remembered: remembered(cluster) === session };
+  const saved = remembered(cluster);
+  return saved ? { url: saved, remembered: true } : null;
+}
+
+/**
+ * Sets (or with an empty string clears) the visitor's own endpoint for a cluster.
+ * By default it lasts for this tab only; `remember` also writes it to this browser's
+ * local storage, which any page on the same origin could read.
+ */
+export function setCustomEndpoint(cluster: ClusterId, url: string, remember = false): void {
   if (!PUBLIC_CLUSTERS.includes(cluster)) throw new QshiftError("invalid-input", "unknown cluster");
   const trimmed = url.trim();
   if (trimmed) assertSafeEndpoint(trimmed);
+  if (trimmed) sessionEndpoints.set(cluster, trimmed);
+  else sessionEndpoints.delete(cluster);
   try {
-    if (trimmed) localStorage.setItem(KEY(cluster), trimmed);
+    if (trimmed && remember) localStorage.setItem(KEY(cluster), trimmed);
     else localStorage.removeItem(KEY(cluster));
   } catch {
-    throw new QshiftError("unavailable", "This browser does not allow saving settings (private mode?).");
+    if (remember) throw new QshiftError("unavailable", "This browser does not allow saving settings (private mode?). The endpoint is set for this tab only.");
   }
+  generation++;
   adapters.delete(cluster);
+  recent.clear();
 }
 
-/** Tries each endpoint until one answers, then stays with it. */
-class BrowserRpc implements RpcAdapter {
-  readonly cluster: ClusterId;
-  private readonly candidates: JsonRpcAdapter[];
-  private chosen: JsonRpcAdapter | null = null;
-  private genesis: string | null = null;
-  constructor(cluster: ClusterId, endpoints: string[]) {
-    this.cluster = cluster;
-    this.candidates = endpoints.map((endpoint) => new JsonRpcAdapter({ cluster, endpoint, timeoutMs: 15_000 }));
-  }
-  private async pick(signal?: AbortSignal): Promise<JsonRpcAdapter> {
-    if (this.chosen) return this.chosen;
-    let last: unknown = new QshiftError("unavailable", "No data source is configured.");
-    for (const candidate of this.candidates) {
-      try {
-        this.genesis = await candidate.getGenesisHash(signal);
-        this.chosen = candidate;
-        return candidate;
-      } catch (e) {
-        last = e;
-      }
-    }
-    throw last;
-  }
-  async getGenesisHash(signal?: AbortSignal): Promise<string> {
-    await this.pick(signal);
-    return this.genesis!;
-  }
-  async getMultipleAccounts(addresses: string[], opts: RpcReadOptions): Promise<{ slot: number; accounts: (RpcAccount | null)[] }> {
-    return (await this.pick(opts.signal)).getMultipleAccounts(addresses, opts);
-  }
-  async getTokenAccountsByOwner(owner: string, programId: string, opts: RpcReadOptions & { limit: number }) {
-    return (await this.pick(opts.signal)).getTokenAccountsByOwner(owner, programId, opts);
-  }
-  // Stake discovery needs getProgramAccounts, which public endpoints refuse; it is
-  // left out here and listed among the inventory's limits.
-}
+const hostOf = (url: string): string => new URL(url).host;
 
-const adapters = new Map<ClusterId, RpcAdapter>();
-function adapterFor(cluster: ClusterId): RpcAdapter {
+const adapters = new Map<ClusterId, FailoverRpcAdapter>();
+function adapterFor(cluster: ClusterId): FailoverRpcAdapter {
   let a = adapters.get(cluster);
   if (!a) {
     const custom = customEndpoint(cluster);
-    a = new BrowserRpc(cluster, custom ? [custom] : (PUBLIC_ENDPOINTS[cluster] ?? []));
+    // A visitor's own endpoint is used alone: their lookups never fall back to a public one.
+    const urls = custom ? [custom.url] : (PUBLIC_ENDPOINTS[cluster] ?? []);
+    a = new FailoverRpcAdapter(
+      cluster,
+      urls.map((endpoint) => ({ label: hostOf(endpoint), adapter: new JsonRpcAdapter({ cluster, endpoint, timeoutMs: 15_000 }) })),
+      { expectedGenesis: GENESIS_HASHES[cluster] ?? null },
+    );
     adapters.set(cluster, a);
   }
   return a;
 }
 
 const reports = new Map<string, EvidenceManifest>();
-const recent = new Map<string, { at: number; digest: string }>();
+const recent = new Map<string, { at: number; digest: string; sources: string[] }>();
 const CACHE_MS = 20_000;
 
 function clusterOf(v: unknown): ClusterId {
@@ -122,22 +100,30 @@ function remember(m: EvidenceManifest): void {
   while (reports.size > 40) reports.delete(reports.keys().next().value!);
 }
 
-async function scanCached(cluster: ClusterId, address: string) {
-  const key = `${cluster}:${address}`;
+async function scanCached(cluster: ClusterId, address: string, refresh: boolean) {
+  // Cache identity covers everything that could change the answer. The data source is
+  // represented by a counter, never by its URL, so no endpoint secret reaches a key.
+  const key = [generation, cluster, address, ENGINE_VERSION, RULESET_VERSION].join("|");
   const hit = recent.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS && reports.has(hit.digest)) return { manifest: reports.get(hit.digest)!, cached: true };
+  if (!refresh && hit && Date.now() - hit.at < CACHE_MS && reports.has(hit.digest)) return { manifest: reports.get(hit.digest)!, cached: true, sources: hit.sources };
+  const startedIn = generation;
+  const adapter = adapterFor(cluster);
+  adapter.used.clear();
   let manifest: EvidenceManifest;
   try {
-    manifest = await scan(adapterFor(cluster), getCapability(cluster), { cluster, target: address, now: () => new Date(), signal: AbortSignal.timeout(45_000) });
+    manifest = await scan(adapter, getCapability(cluster), { cluster, target: address, now: () => new Date(), signal: AbortSignal.timeout(45_000) });
   } catch (e) {
     if (e instanceof QshiftError && (e.code === "unavailable" || e.code === "rate-limited")) {
-      throw new QshiftError(e.code, `The public data source for ${cluster} did not answer (it may be busy or rate-limiting). Wait a moment and retry, or set your own RPC endpoint under Data source.`);
+      throw new QshiftError(e.code, `The data source for ${cluster} did not answer (it may be busy or rate-limiting). Wait a moment and retry, or set your own RPC endpoint under Data source.`);
     }
     throw e;
   }
+  if (startedIn !== generation) throw new QshiftError("stale", "The data source changed while this scan was running. Run it again.");
+  const sources = [...adapter.used];
   remember(manifest);
-  recent.set(key, { at: Date.now(), digest: manifest.digest.value });
-  return { manifest, cached: false };
+  recent.set(key, { at: Date.now(), digest: manifest.digest.value, sources });
+  while (recent.size > 100) recent.delete(recent.keys().next().value!);
+  return { manifest, cached: false, sources };
 }
 
 function obj(v: unknown): Record<string, unknown> {
@@ -177,10 +163,10 @@ export async function localApi(path: string, body?: unknown): Promise<unknown> {
   }
   const b = obj(body);
   if (p === "/v1/scans") {
-    const { manifest, cached } = await scanCached(clusterOf(b.cluster), assertAddress(b.address, "address"));
+    const { manifest, cached, sources } = await scanCached(clusterOf(b.cluster), assertAddress(b.address, "address"), b.refresh === true);
     return {
       reportId: manifest.digest.value,
-      freshness: { createdAt: manifest.createdAt, servedFromCache: cached, cacheSeconds: CACHE_MS / 1000, slotMin: manifest.bundle.slotMin, slotMax: manifest.bundle.slotMax, commitment: manifest.bundle.commitment, fixtureData: false },
+      freshness: { createdAt: manifest.createdAt, servedFromCache: cached, cacheSeconds: CACHE_MS / 1000, slotMin: manifest.bundle.slotMin, slotMax: manifest.bundle.slotMax, commitment: manifest.bundle.commitment, fixtureData: false, sources },
       manifest,
     };
   }

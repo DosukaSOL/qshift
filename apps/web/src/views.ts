@@ -36,7 +36,7 @@ export interface Ctx {
   cluster: ClusterId;
   go(path: string): void;
 }
-interface ScanResponse { reportId: string; freshness: { createdAt: string; servedFromCache: boolean; fixtureData: boolean; commitment: string }; manifest: EvidenceManifest }
+interface ScanResponse { reportId: string; freshness: { createdAt: string; servedFromCache: boolean; fixtureData: boolean; commitment: string; sources?: string[] }; manifest: EvidenceManifest }
 
 const FEATURE_NAMES: Record<string, string> = {
   recoveryKeyRegistry: "Recovery-key registry",
@@ -176,24 +176,25 @@ function evidenceDrawer(f: Finding | null, cluster: ClusterId): HTMLElement {
 }
 
 export function reportView(ctx: Ctx, cluster: ClusterId, address: string, mode: "scan" | "wallet" = "scan"): HTMLElement {
-  const root = page(h("p", { class: "loading", role: "status" }, `Reading ${short(address)} on ${cluster}…`));
-  const load = async () => {
+  const root = page();
+  const load = async (refresh = false) => {
     clear(root);
-    root.append(h("p", { class: "loading", role: "status" }, `Reading ${short(address)} on ${cluster}…`));
+    root.append(h("div", { class: "plain" }, h("div", { class: "checking", role: "status" }, statusIcon("wait"), h("div", {}, h("strong", {}, refresh ? "Reading it again…" : "Checking this address…"), h("p", { class: "muted" }, `Reading public data for ${short(address)} on ${cluster}. This usually takes a few seconds.`)))));
     try {
-      const res = await api<ScanResponse>("/v1/scans", { cluster, address });
+      const res = await api<ScanResponse>("/v1/scans", { cluster, address, ...(refresh ? { refresh: true } : {}) });
+      if (!root.isConnected && root.parentNode === null && refresh) return;
       clear(root);
-      root.append(...renderReport(ctx, res, mode));
+      root.append(...renderReport(ctx, res, mode, () => void load(true)));
     } catch (e) {
       clear(root);
-      root.append(h("h1", { style: "font-size:24px;margin-bottom:14px" }, "Could not scan this address"), errorBox(e, load), h("p", { class: "muted", style: "margin-top:12px" }, "Nothing was signed or sent. ", site.staticMode ? h("a", { href: "/data-source", "data-link": true }, "Change the data source") : "You can also run the open-source engine locally with your own RPC provider."));
+      root.append(h("div", { class: "plain" }, h("h1", { style: "font-size:24px;margin-bottom:14px" }, "We couldn’t check this address"), errorBox(e, () => void load(refresh)), h("p", { class: "muted", style: "margin-top:12px" }, "Nothing was signed or sent. ", site.staticMode ? h("a", { href: "/data-source", "data-link": true }, "Change the data source") : "You can also run the open-source engine locally with your own RPC provider.")));
     }
   };
   void load();
   return root;
 }
 
-function renderReport(ctx: Ctx, res: ScanResponse, mode: "scan" | "wallet"): HTMLElement[] {
+function renderReport(ctx: Ctx, res: ScanResponse, mode: "scan" | "wallet", refresh: () => void): HTMLElement[] {
   const m = res.manifest;
   const r = m.report;
   const cluster = r.cluster;
@@ -305,6 +306,47 @@ function renderReport(ctx: Ctx, res: ScanResponse, mode: "scan" | "wallet"): HTM
         inv.stakeAccounts.length ? table(["Stake account", "Staker", "Withdrawer", { text: "SOL", num: true }], inv.stakeAccounts.map((st) => h("tr", {}, h("td", {}, addr(st.address, { link: `/scan/${cluster}/${st.address}` })), h("td", {}, addr(st.staker)), h("td", {}, addr(st.withdrawer)), h("td", { class: "num" }, units(st.lamports, 9)))), "Stake accounts", "") : null,
         h("ul", { class: "small muted", style: "padding-left:18px;margin-top:8px" }, inv.limits.map((l) => h("li", {}, l)))) : null));
   }
+  // Portfolio: check each token this wallet holds, once per token, a couple at a time.
+  if (r.inventory && r.inventory.tokenAccounts.length > 0) {
+    const LIMIT = 30;
+    const mints = [...new Set(r.inventory.tokenAccounts.map((t) => t.mint))];
+    const queue = mints.slice(0, LIMIT);
+    const total = queue.length;
+    const list = h("ul", { class: "notes tokens" });
+    const progress = h("p", { class: "small muted", role: "status" });
+    const btn = h("button", { type: "button" }, total === 1 ? "Check this token" : `Check these ${total} tokens`);
+    btn.addEventListener("click", async () => {
+      btn.setAttribute("disabled", "");
+      const counts = { ok: 0, look: 0, danger: 0, unknown: 0, wait: 0 };
+      let done = 0;
+      const worker = async () => {
+        for (;;) {
+          const mint = queue.shift();
+          if (mint === undefined || !list.isConnected) return;
+          let tone: "ok" | "look" | "danger" | "unknown" | "wait" = "unknown";
+          let headline = "We couldn’t read this token";
+          try {
+            const one = await api<ScanResponse>("/v1/scans", { cluster, address: mint });
+            const ps = plainSummary(one.manifest.report, registryLive);
+            tone = ps.kind === "Token" ? ps.tone : "unknown";
+            headline = ps.kind === "Token" ? ps.headline : "This isn’t a token QSHIFT can read";
+          } catch {
+            /* reported as unknown: an outage is not a verdict about the token */
+          }
+          counts[tone]++;
+          done++;
+          list.append(h("li", { class: tone }, statusIcon(tone), h("div", {}, h("strong", {}, headline), h("p", { class: "mono" }, short(mint))), h("a", { class: "btn", href: `/scan/${cluster}/${mint}`, "data-link": true }, "Open")));
+          progress.textContent = done < total ? `Checked ${done} of ${total}…` : `Checked ${total} token${total === 1 ? "" : "s"}: ${counts.ok} fine, ${counts.look} worth a look, ${counts.danger} with a real risk${counts.unknown ? `, ${counts.unknown} couldn’t be read` : ""}.`;
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      btn.remove();
+    });
+    top.push(h("section", { class: "block" }, h("h2", {}, "The tokens it holds"),
+      h("p", { class: "muted" }, "A wallet being fine says nothing about the tokens in it. Check who controls each one."),
+      btn, progress, list,
+      mints.length > LIMIT ? h("p", { class: "small muted" }, `This wallet holds ${mints.length} different tokens; the first ${LIMIT} are checked.`) : null));
+  }
   top.push(
     h("section", { class: "block" }, h("h2", {}, "What to do now"), h("ul", { class: "todo" }, plain.nextSteps.map((t) => h("li", {}, statusIcon("ok"), h("span", {}, t))))),
     h("div", { class: "actions", style: "margin-top:22px" },
@@ -312,7 +354,7 @@ function renderReport(ctx: Ctx, res: ScanResponse, mode: "scan" | "wallet"): HTM
       h("button", { type: "button", onclick: () => downloadJson(`qshift-${short(r.target).replace("…", "-")}-${m.digest.value.slice(0, 8)}.json`, m) }, "Download this report"),
       copyButton(shareUrl(`/scan/${cluster}/${r.target}`), "Copy link"),
       h("a", { class: "btn", href: "/learn", "data-link": true }, "What do these words mean?")),
-    h("p", { class: "small muted", style: "margin-top:14px" }, `Read from ${cluster} on ${new Date(m.createdAt).toLocaleString()}. This is a snapshot of public data, not a guarantee or advice.`),
+    h("p", { class: "small muted readline" }, `Read from ${cluster}${res.freshness.sources?.length ? ` via ${res.freshness.sources.join(" and ")}` : ""} on ${new Date(m.createdAt).toLocaleString()}. A snapshot of public data, not a guarantee or advice. `, h("button", { type: "button", class: "quiet", onclick: refresh }, "Read again")),
     tech,
   );
   return [h("div", { class: "plain" }, ...top)];
@@ -359,8 +401,10 @@ export function verifyView(ctx: Ctx, reportId: string | null): HTMLElement {
     const cls = { pass: "ok", fail: "bad", warn: "warn", skipped: "" } as const;
     const word = { pass: "Pass", fail: "Fail", warn: "Caution", skipped: "Not done" } as const;
     out.append(
-      h("p", { class: `callout ${v.ok ? "" : "bad"}`, role: "status" }, h("strong", {}, v.ok ? "Local replay passed. " : "Verification failed. "),
-        v.ok ? "This report is intact and this engine reproduces the same findings from the evidence inside it. That is integrity, not authenticity: it does not show who produced the report or that the evidence matches the chain." : "Do not rely on this report."),
+      h("p", { class: `callout ${v.ok ? "" : v.outcome === "failed" ? "bad" : "warn"}`, role: "status" }, h("strong", {}, v.ok ? "Local replay passed. " : v.outcome === "failed" ? "Verification failed. " : "Not verified. "),
+        v.ok ? "This report is intact and this engine reproduces the same findings from the evidence inside it. That is integrity, not authenticity: it does not show who produced the report or that the evidence matches the chain."
+          : v.outcome === "failed" ? "Do not rely on this report."
+          : "The file is intact, but a verdict could not be reached: see the cautions below. Treat it as unverified."),
       h("div", { class: "panel", style: "margin-top:12px" }, h("ul", { class: "checks" }, v.checks.map((c) => h("li", {}, h("span", {}, h("span", { class: `state ${cls[c.status]}` }, word[c.status])), h("span", {}, h("strong", {}, c.title), h("span", { class: "sub muted small", style: "display:block" }, c.detail)))))),
     );
     if (v.ok && manifest) {
@@ -423,7 +467,9 @@ export function verifyView(ctx: Ctx, reportId: string | null): HTMLElement {
       },
       (e) => {
         clear(out);
-        out.append(errorBox(e));
+        // On the static site a report exists only in the tab that made it: nothing is uploaded.
+        if (site.staticMode) out.append(h("p", { class: "callout warn", role: "status" }, h("strong", {}, "This report isn’t in this tab. "), "QSHIFT keeps reports in the browser tab that made them and never uploads them, so a report link doesn’t work in another tab or on another device. Download the report where it was made (“Download this report”), then paste or upload the file here."));
+        else out.append(errorBox(e));
       },
     );
   }

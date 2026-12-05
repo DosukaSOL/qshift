@@ -34,7 +34,8 @@ function applyTheme(theme: string | null): void {
 applyTheme(stored("qshift.theme"));
 
 const MODULES: [string, string][] = [["/scan", "Check"], ["/learn", "Learn"], ["/pulse", "Timeline"], ["/advanced", "Advanced"]];
-const ADVANCED = new Set(["migrate", "verify", "launch", "wallet", "developers", "data-source", "advanced"]);
+const ADVANCED = new Set(["migrate", "verify", "launch", "developers", "data-source", "advanced"]);
+const CHECK = new Set(["scan", "wallet"]);
 
 function isCluster(v: string | undefined): v is ClusterId {
   return v !== undefined && (CLUSTERS as readonly string[]).includes(v);
@@ -65,13 +66,17 @@ async function start(): Promise<void> {
   };
   if (caps.fixtureMode) banner.textContent = "Fixture mode: the “localnet” cluster serves synthetic test data, not on-chain state.";
 
-  const clusterSelect = h("select", { "aria-label": "Network", title: "Network" }, available.map((c) => h("option", { value: c }, c === "localnet" ? "localnet (synthetic fixtures)" : c)));
+  const clusterSelect = h("select", { "aria-label": "Network", title: "Network" }, available.map((c) => h("option", { value: c }, c === "localnet" ? "Local (test data)" : c === "mainnet-beta" ? "Mainnet" : c === "devnet" ? "Devnet" : "Testnet")));
   clusterSelect.value = ctx.cluster;
   clusterSelect.addEventListener("change", () => {
     if (isCluster(clusterSelect.value)) {
       ctx.cluster = clusterSelect.value;
       store("qshift.cluster", ctx.cluster);
-      render();
+      // If the page is about an address on a network, switching network moves to the
+      // same address on the chosen network, so the URL and the selector always agree.
+      const seg = currentPath().split("/").filter(Boolean);
+      if (seg.length >= 3 && isCluster(seg[1])) ctx.go(`/${seg[0]}/${ctx.cluster}/${seg.slice(2).join("/")}`);
+      else render();
     }
   });
   // Light / Dark switch. Until one is chosen the page follows the device setting.
@@ -86,24 +91,31 @@ async function start(): Promise<void> {
   };
   const SUN = "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5 1 3h-2zm0 20-1-3h2zM2 12l3-1v2zm20 0-3 1v-2zM4.9 4.9l2.9 1.4-1.5 1.5zm14.2 14.2-2.9-1.4 1.5-1.5zM4.9 19.1l1.4-2.9 1.5 1.5zM19.1 4.9l-1.4 2.9-1.5-1.5z";
   const MOON = "M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z";
-  const effectiveTheme = (): "light" | "dark" => {
-    const set = document.documentElement.getAttribute("data-theme");
-    if (set === "light" || set === "dark") return set;
-    return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  };
+  const AUTO = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2v14a7 7 0 0 1 0-14z";
+  const autoBtn = h("button", { type: "button", "data-theme-choice": "auto", title: "Follow this device’s setting" }, icon(AUTO), h("span", {}, "Auto"));
   const lightBtn = h("button", { type: "button", "data-theme-choice": "light" }, icon(SUN), h("span", {}, "Light"));
   const darkBtn = h("button", { type: "button", "data-theme-choice": "dark" }, icon(MOON), h("span", {}, "Dark"));
-  const themeButton = h("div", { class: "seg", role: "group", "aria-label": "Colour theme" }, lightBtn, darkBtn);
+  const themeButton = h("div", { class: "seg", role: "group", "aria-label": "Colour theme" }, autoBtn, lightBtn, darkBtn);
   const showTheme = () => {
-    const now = effectiveTheme();
-    lightBtn.setAttribute("aria-pressed", String(now === "light"));
-    darkBtn.setAttribute("aria-pressed", String(now === "dark"));
-    document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", now);
+    const set = document.documentElement.getAttribute("data-theme");
+    const chosen = set === "light" || set === "dark" ? set : "auto";
+    autoBtn.setAttribute("aria-pressed", String(chosen === "auto"));
+    lightBtn.setAttribute("aria-pressed", String(chosen === "light"));
+    darkBtn.setAttribute("aria-pressed", String(chosen === "dark"));
+    const shown = chosen === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : chosen;
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", shown);
   };
-  for (const [btn, choice] of [[lightBtn, "light"], [darkBtn, "dark"]] as const) {
+  for (const [btn, choice] of [[autoBtn, null], [lightBtn, "light"], [darkBtn, "dark"]] as const) {
     btn.addEventListener("click", () => {
       applyTheme(choice);
-      store("qshift.theme", choice);
+      if (choice) store("qshift.theme", choice);
+      else {
+        try {
+          localStorage.removeItem("qshift.theme");
+        } catch {
+          /* storage unavailable: nothing was saved either */
+        }
+      }
       showTheme();
     });
   }
@@ -117,13 +129,14 @@ async function start(): Promise<void> {
     const [mod, a, b] = seg;
     for (const link of nav.querySelectorAll("a")) {
       const target = (link.getAttribute("href") ?? "").replace(/^#/, "");
-      if (target === `/${mod ?? ""}` || (target === "/advanced" && ADVANCED.has(mod ?? ""))) link.setAttribute("aria-current", "page");
+      if (target === `/${mod ?? ""}` || (target === "/advanced" && ADVANCED.has(mod ?? "")) || (target === "/scan" && CHECK.has(mod ?? ""))) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
     // A cluster in the URL wins over the selector, so deep links are unambiguous.
     if (isCluster(a) && available.includes(a) && a !== ctx.cluster) {
       ctx.cluster = a;
       clusterSelect.value = a;
+      store("qshift.cluster", a);
     }
     const cluster = isCluster(a) && available.includes(a) ? a : null;
     const address = b && looksLikeAddress(b) ? b : null;

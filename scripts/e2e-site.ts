@@ -137,6 +137,8 @@ try {
   await d.page.screenshot({ path: join(shots, "home-dark.png") });
   await d.page.reload({ waitUntil: "networkidle" });
   check((await bg()) === darkBg, "the dark choice survives a reload");
+  await d.page.click('[data-theme-choice="auto"]');
+  check((await d.page.getAttribute("html", "data-theme")) === null && (await d.page.evaluate(() => localStorage.getItem("qshift.theme"))) === null, "“Auto” returns to the device setting and forgets the saved choice");
   await d.page.click('[data-theme-choice="light"]');
   const lightBg = await bg();
   check(lightBg === "rgb(246, 245, 250)", `light theme applies (${lightBg})`);
@@ -194,6 +196,35 @@ try {
     await d.page.screenshot({ path: join(shots, "migrate.png"), fullPage: true });
   }
 
+  // QS-004: switching network on a result page moves to the same address on that network,
+  // and the address bar, the selector and the saved choice stay in agreement.
+  await d.page.goto(`${base}#/scan/mainnet-beta/${mint}`, { waitUntil: "domcontentloaded" });
+  await d.page.waitForSelector(".verdict, .callout.bad", { timeout: 60_000 }).catch(() => {});
+  await d.page.selectOption('select[aria-label="Network"]', "devnet");
+  await d.page.waitForFunction(() => location.hash.includes("/devnet/"), undefined, { timeout: 5000 }).catch(() => {});
+  check(d.page.url().includes(`#/scan/devnet/${mint}`), "changing network navigates to the same address on that network");
+  await d.page.goBack();
+  await d.page.waitForFunction(() => location.hash.includes("/mainnet-beta/"), undefined, { timeout: 5000 }).catch(() => {});
+  check((await d.page.inputValue('select[aria-label="Network"]')) === "mainnet-beta", "going back restores the network selector");
+  await d.page.reload({ waitUntil: "domcontentloaded" });
+  await d.page.waitForSelector('select[aria-label="Network"]');
+  check((await d.page.inputValue('select[aria-label="Network"]')) === "mainnet-beta" && d.page.url().includes("/mainnet-beta/"), "after a reload the selector and the address bar still agree");
+
+  // QS-006: a report link opened where the report does not exist explains why.
+  await d.page.goto(`${base}#/verify/${"0".repeat(64)}`, { waitUntil: "domcontentloaded" });
+  await d.page.waitForFunction(() => /isn’t in this tab/.test(document.body.innerText), undefined, { timeout: 10_000 }).catch(() => {});
+  check(/never uploads them/.test(await text(d.page)), "a report link from another tab explains that reports stay local");
+
+  // QS-013: static-mode links, active state and history.
+  await d.page.goto(base, { waitUntil: "networkidle" });
+  await d.page.click('nav.modules a:has-text("Learn")');
+  await d.page.waitForFunction(() => location.hash === "#/learn");
+  check((await d.page.getAttribute('nav.modules a:has-text("Learn")', "aria-current")) === "page", "the current page is marked in the navigation");
+  check((await d.page.getAttribute('nav.modules a:has-text("Learn")', "href")) === "#/learn", "links are real hash links, so they open in a new tab too");
+  await d.page.goBack();
+  await d.page.waitForFunction(() => location.hash === "" || location.hash === "#/");
+  check(/Is your Solana wallet ready/.test(await text(d.page)), "the back button returns to the previous page");
+
   // Informational pages
   for (const [route, expect] of [["learn", /in plain words/], ["pulse", /Milestones/], ["advanced", /Advanced tools/], ["developers", /engine runs in your browser/], ["wallet", /Signing is off/], ["data-source", /has no server/]] as const) {
     await d.page.goto(`${base}#/${route}`, { waitUntil: "networkidle" });
@@ -226,6 +257,12 @@ try {
     check((await overflow(m.page)) <= 1, `no sideways scrolling on a phone: ${route || "home"}`);
   }
   if (wallet) {
+    // Portfolio: each token the wallet holds is checked once and gets its own symbol.
+    await m.page.click('button:has-text("Check these")');
+    await m.page.waitForFunction(() => document.querySelectorAll(".notes.tokens li").length === 3, undefined, { timeout: 60_000 }).catch(() => {});
+    const tones = await m.page.evaluate(() => [...document.querySelectorAll(".notes.tokens li")].map((li) => li.className).sort());
+    check(JSON.stringify(tones) === JSON.stringify(["danger", "look", "ok"]), `each held token gets its own verdict (${tones.join(", ")})`);
+    check((await overflow(m.page)) <= 1, "no sideways scrolling after the token check");
     const wt = await text(m.page);
     check(/Do I need to migrate now\?/.test(wt) && /Is anything wrong right now\?/.test(wt) && /What it holds/.test(wt), "a wallet gets direct answers and its holdings");
   }
@@ -233,6 +270,30 @@ try {
   check(anim === "drift-a", "background animation is running");
   await m.page.screenshot({ path: join(shots, "phone.png"), fullPage: true });
   await m.ctx.close();
+
+  // Layout matrix (mock mode): four screen sizes in both themes, checked for sideways
+  // overflow and for boxes in a row sharing the same top edge and height.
+  if (!live && wallet) {
+    for (const [w, hgt] of [[390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        const v = await open({ width: w, height: hgt }, scheme);
+        await v.page.goto(`${base}#/wallet/mainnet-beta/${wallet}`, { waitUntil: "domcontentloaded" });
+        await v.page.waitForSelector(".verdict", { timeout: 30_000 });
+        const geo = await v.page.evaluate(() => {
+          const rows = new Map<number, number[]>();
+          for (const el of document.querySelectorAll(".answers .answer")) {
+            const r = el.getBoundingClientRect();
+            rows.set(Math.round(r.top), [...(rows.get(Math.round(r.top)) ?? []), Math.round(r.height)]);
+          }
+          const left = (sel: string) => Math.round(document.querySelector(sel)!.getBoundingClientRect().left);
+          return { ragged: [...rows.values()].some((hs) => new Set(hs).size > 1), edges: [left(".verdict"), left(".answers"), left("section.block"), left(".tech")] };
+        });
+        check((await overflow(v.page)) <= 1 && !geo.ragged && new Set(geo.edges).size === 1, `${w}×${hgt} ${scheme}: no overflow, tiles in a row are equal height, sections share one left edge`);
+        await v.page.screenshot({ path: join(shots, `matrix-${w}-${scheme}.png`) });
+        await v.ctx.close();
+      }
+    }
+  }
 
   check(problems.length === 0, `no console errors${problems.length ? ": " + problems.slice(0, 3).join(" | ") : ""}`);
   console.log(`third-party hosts contacted: ${[...hosts].join(", ") || "none"}`);
